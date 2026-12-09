@@ -895,6 +895,7 @@ window.OFFICE_LAYOUT = {
   async function load() {
     try {
       const r = await fetch('./api/state', { cache: 'no-store' });
+      if (r.status === 401) { needLogin(); return; }
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const body = await r.json();
       if (body && body.data) {
@@ -922,7 +923,7 @@ window.OFFICE_LAYOUT = {
   function normalize() {
     const s = O.state;
     s.company = s.company || { name: 'أركان ريل إستيت', tagline: '', goals: [], showLeads: true };
-    s.settings = s.settings || { ownerPin: '1234' };
+    s.settings = s.settings || {};
     s.departments = s.departments || [];
     s.members = s.members || [];
     s.tasks = s.tasks || [];
@@ -987,6 +988,7 @@ window.OFFICE_LAYOUT = {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ data: O.state, version: O.version }),
       });
+      if (r.status === 401) { O.saving = false; needLogin(); return; }
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const body = await r.json();
       O.version = body.version;
@@ -1010,6 +1012,7 @@ window.OFFICE_LAYOUT = {
     if (O.dirty || O.saving) return;
     try {
       const r = await fetch('./api/state', { cache: 'no-store' });
+      if (r.status === 401) { needLogin(); return; }
       if (!r.ok) return;
       const body = await r.json();
       if (body.data && body.version && body.version !== O.version) {
@@ -1254,36 +1257,74 @@ window.OFFICE_LAYOUT = {
   // ---------- permissions ----------
   function renderOwnerButton() {
     const b = $('#ownerBtn');
-    b.textContent = O.isOwner ? 'وضع المالك ✓' : 'دخول المالك';
+    b.textContent = O.isOwner ? 'خروج' : 'دخول';
     b.classList.toggle('gold', O.isOwner);
   }
   O.renderOwnerButton = renderOwnerButton;
 
   function ownerPrompt() {
-    if (O.isOwner) { O.isOwner = false; renderOwnerButton(); renderAll(); toast('رجعت لوضع الفريق'); return; }
-    const input = h('input', { class: 'input', type: 'password', placeholder: 'كود المالك', inputmode: 'numeric' });
-    const card = O.openModal(h('div', {},
-      h('h3', { text: 'دخول المالك' }),
-      h('p', { class: 'hint', text: 'الإعدادات والتعديلات الحساسة للمالك بس. الكود الافتراضي 1234، غيّره من الإعدادات.' }),
-      h('div', { class: 'field', style: 'margin-top:12px' }, input),
-      h('div', { class: 'actions' },
-        h('button', { class: 'btn ghost', onclick: () => O.closeModal() }, 'إلغاء'),
-        h('button', { class: 'btn gold', onclick: () => {
-          if (input.value.trim() === String((O.state.settings || {}).ownerPin || '1234')) {
-            O.isOwner = true;
-            O.closeModal();
-            renderOwnerButton();
-            renderAll();
-            toast('أهلاً يا ريس، وضع المالك اتفعّل');
-          } else {
-            input.style.borderColor = '#e05c5c';
-            toast('الكود غلط');
-          }
-        } }, 'دخول')
-      )
-    ));
-    setTimeout(() => input.focus(), 30);
+    if (!O.isOwner) { showLogin(); return; }
+    if (!confirm('تخرج من المكتب على الجهاز ده؟ هتحتاج الكود تاني عشان تدخل.')) return;
+    logout();
   }
+
+  // ---------- auth (server-side session; no passcode lives in the page) ----------
+  function needLogin() {
+    setPill('error', 'محتاج تسجيل دخول');
+    showLogin();
+  }
+  O.needLogin = needLogin;
+
+  async function checkAuth() {
+    try {
+      const r = await fetch('./api/auth', { cache: 'no-store' });
+      if (!r.ok) return false;
+      const b = await r.json();
+      return !!b.authed;
+    } catch (e) {
+      return false;
+    }
+  }
+  O.checkAuth = checkAuth;
+
+  function showLogin() {
+    O.locked = true;
+    const pass = h('input', { class: 'input', type: 'password', placeholder: 'كود الدخول', autocomplete: 'current-password' });
+    const err = h('p', { class: 'hint', style: 'color:#e05c5c;min-height:18px;margin:6px 0 0', text: '' });
+    const submit = async () => {
+      const v = pass.value.trim();
+      if (!v) { pass.focus(); return; }
+      err.textContent = '';
+      try {
+        const r = await fetch('./api/login', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ passcode: v }),
+        });
+        if (r.ok) { location.reload(); return; }
+        err.textContent = r.status === 429 ? 'محاولات كتير. استنى شوية وجرب تاني.' : 'الكود غلط.';
+        pass.style.borderColor = '#e05c5c';
+      } catch (e) {
+        err.textContent = 'السيرفر مش راد، جرب تاني.';
+      }
+    };
+    pass.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
+    O.openModal(h('div', {},
+      h('h3', { text: 'دخول المكتب' }),
+      h('p', { class: 'hint', text: 'المكتب ده خاص. اكتب كود الدخول عشان تشوف بيانات المكتب وتعدّل فيها.' }),
+      h('div', { class: 'field', style: 'margin-top:12px' }, pass),
+      err,
+      h('div', { class: 'actions' }, h('button', { class: 'btn gold', onclick: submit }, 'دخول'))
+    ));
+    setTimeout(() => { try { pass.focus(); } catch (e) {} }, 60);
+  }
+  O.showLogin = showLogin;
+
+  async function logout() {
+    try { await fetch('./api/logout', { method: 'POST' }); } catch (e) { /* ignore */ }
+    location.reload();
+  }
+  O.logout = logout;
 
   // ---------- render all ----------
   function renderAll() {
@@ -1325,12 +1366,18 @@ window.OFFICE_LAYOUT = {
     $$('.tab, .mtab').forEach((b) => b.addEventListener('click', () => go(b.dataset.view)));
     $('#ownerBtn').addEventListener('click', ownerPrompt);
     $('#modalRoot').addEventListener('click', (e) => { if (e.target.dataset.close) O.closeModal(); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#modalRoot').hidden) O.closeModal(); });
-    load().then(() => {
-      renderOffice();
-      if (window.innerWidth < 768) go('map');
-      setInterval(poll, 25000);
-      window.addEventListener('focus', poll);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !O.locked && !$('#modalRoot').hidden) O.closeModal(); });
+    checkAuth().then((ok) => {
+      O.isOwner = !!ok;
+      renderOwnerButton();
+      if (!ok) { showLogin(); return; }
+      O.locked = false;
+      load().then(() => {
+        renderOffice();
+        if (window.innerWidth < 768) go('map');
+        setInterval(poll, 25000);
+        window.addEventListener('focus', poll);
+      });
     });
   }
 
@@ -1855,18 +1902,34 @@ window.OFFICE_LAYOUT = {
       })() : null
     ));
 
-    // permissions + data
-    const pin = h('input', { class: 'input', type: 'password', placeholder: 'كود مالك جديد', disabled: locked });
+    // access control + data
+    const curPass = h('input', { class: 'input', type: 'password', placeholder: 'الكود الحالي', autocomplete: 'current-password' });
+    const newPass = h('input', { class: 'input', type: 'password', placeholder: 'كود جديد (6 حروف أو أرقام على الأقل)', autocomplete: 'new-password' });
     wrap.appendChild(h('div', { class: 'panel' },
-      h('h3', { text: 'الصلاحيات والبيانات' }),
-      h('p', { class: 'hint', text: 'المالك: يعدّل الإعدادات والفريق والأقسام. الفريق: يشوف الشغل ويحرك المهام ويحدّث حالته. بوابة العميل: تشوف مشروعها ومخرجاته فقط (النسخة الأولى بتجهزها يدويًا).' }),
-      h('div', { class: 'field', style: 'margin-top:10px' }, h('label', { text: 'كود المالك' }), pin),
-      !locked ? h('button', { class: 'btn ghost sm', onclick: () => {
-        if (!pin.value.trim()) { O.toast('اكتب كود جديد'); return; }
-        O.mutate((st) => { st.settings.ownerPin = pin.value.trim(); }, { log: { type: 'pin.change' } });
-        pin.value = '';
-        O.toast('اتغير كود المالك');
-      } }, 'تغيير الكود') : null,
+      h('h3', { text: 'الدخول والصلاحيات' }),
+      h('p', { class: 'hint', text: 'المكتب محمي بكود دخول على السيرفر. مفيش بيانات بتوصل لأي حد مش داخل بالكود، ومفيش كود بيتحفظ في الصفحة نفسها.' }),
+      h('div', { class: 'field', style: 'margin-top:10px' }, h('label', { text: 'تغيير كود الدخول' }), curPass),
+      h('div', { class: 'field' }, newPass),
+      h('div', { class: 'field-row', style: 'flex-wrap:wrap' },
+        h('button', { class: 'btn gold sm', onclick: async () => {
+          if (!curPass.value.trim() || !newPass.value.trim()) { O.toast('اكتب الكود الحالي والجديد'); return; }
+          if (newPass.value.trim().length < 6) { O.toast('الكود الجديد لازم 6 حروف أو أرقام على الأقل'); return; }
+          try {
+            const r = await fetch('./api/passcode', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ current: curPass.value.trim(), next: newPass.value.trim() }),
+            });
+            if (r.ok) { O.toast('اتغير كود الدخول. أي جهاز تاني هيتطلب الكود الجديد'); curPass.value = ''; newPass.value = ''; }
+            else if (r.status === 401) { O.toast('الكود الحالي غلط'); curPass.style.borderColor = '#e05c5c'; }
+            else { O.toast('مش قادر أغيّر الكود دلوقتي'); }
+          } catch (e) { O.toast('السيرفر مش راد، جرب تاني'); }
+        } }, 'حفظ الكود الجديد'),
+        h('button', { class: 'btn ghost sm', onclick: () => {
+          if (!confirm('تخرج من المكتب على الجهاز ده؟')) return;
+          O.logout();
+        } }, 'خروج من المكتب')
+      ),
       h('div', { class: 'field-row', style: 'margin-top:14px;flex-wrap:wrap' },
         h('button', { class: 'btn ghost sm', onclick: () => {
           const blob = new Blob([JSON.stringify(O.state, null, 2)], { type: 'application/json' });
