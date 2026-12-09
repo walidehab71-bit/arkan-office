@@ -967,6 +967,7 @@ window.OFFICE_LAYOUT = {
     const leadsTab = $('#leadsTab');
     if (leadsTab) leadsTab.hidden = !(O.state.company.showLeads);
     if (view === 'office') { resizeCanvas(); }
+    if (view === 'map') renderMap();
     if (view === 'tasks') renderBoard();
     if (view === 'today') renderToday();
     if (view === 'leads') renderLeads();
