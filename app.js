@@ -1101,7 +1101,8 @@ window.OFFICE_LAYOUT = {
         h('p', { class: 'muted', style: 'font-size:12.5px;margin:0', text: last ? new Date(last.at).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' }) : (m.lastUpdate ? new Date(m.lastUpdate).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' }) : 'لسه مفيش') })
       ),
       h('div', { style: 'display:flex;gap:8px;margin-top:16px;flex-wrap:wrap' },
-        h('button', { class: 'btn gold sm', onclick: () => O.views.taskModal(null, { owner: m.id, dept: m.dept }) }, 'إسناد مهمة'),
+        h('button', { class: 'btn gold sm', onclick: () => O.talk && O.talk.open(m.id) }, '🎙 كلّمني'),
+        h('button', { class: 'btn ghost sm', onclick: () => O.views.taskModal(null, { owner: m.id, dept: m.dept }) }, 'إسناد مهمة'),
         O.isOwner ? h('button', { class: 'btn ghost sm', onclick: () => O.views.memberModal(m.id) }, 'تعديل') : null
       )
     );
@@ -1798,4 +1799,295 @@ window.OFFICE_LAYOUT = {
       a.click();
     };
   });
+})();
+
+/* ===== talk.js ===== */
+/* Talk to a team member: microphone in, spoken answer out.
+   Honest by design: the answer is built from the office data (their tasks, status,
+   department) by a small intent matcher - there is no AI model behind it, and nothing
+   is sent to a server. Speech input/output use the phone browser's own free APIs. */
+(function () {
+  'use strict';
+
+  const O = window.OFFICE;
+  const h = O.h;
+  const $ = O.$;
+
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  function norm(t) {
+    return (t || '')
+      .replace(/[إأآ]/g, 'ا')
+      .replace(/ى/g, 'ي')
+      .replace(/ة/g, 'ه')
+      .replace(/[^\u0621-\u064Aa-zA-Z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase();
+  }
+
+  function openTasks(m) {
+    return (O.state.tasks || []).filter((t) => t.owner === m.id && t.status !== 'done');
+  }
+  function projName(id) {
+    const p = O.projectById(id);
+    return p ? p.name : '';
+  }
+  function statusWord(s) {
+    return (O.STATUS[s] || {}).label || s;
+  }
+
+  // The answer: short, spoken, and only from what the office actually holds.
+  function answer(memberId, question) {
+    const m = O.memberById(memberId);
+    if (!m) return 'مش لاقي الشخص ده في المكتب.';
+    const q = norm(question);
+    const tasks = openTasks(m);
+    const dept = O.deptById(m.dept);
+    const first = tasks[0];
+    const waiting = tasks.filter((t) => t.needsOwner && t.status === 'review');
+    const late = tasks.filter((t) => t.due && O.dayDiff(t.due) < 0);
+
+    const taskLine = (t) =>
+      `${t.title}${projName(t.project) ? ' لمشروع ' + projName(t.project) : ''}، ${statusWord(t.status)}، والموعد ${O.fmtDate(t.due)}`;
+
+    const has = (...words) => words.some((w) => q.includes(norm(w)));
+
+    if (!q) return 'اسمعك، قول تاني.';
+
+    if (has('السلام', 'اهلا', 'ازيك', 'صباح', 'مساء', 'هاي', 'hello', 'hi')) {
+      let s = `أهلاً. أنا ${m.name}، ${m.title || ''} في ${dept ? dept.name : 'المكتب'}.`;
+      s += first ? ` حالياً شغال على: ${taskLine(first)}.` : ' مفيش عندي مهام مفتوحة دلوقتي.';
+      return s;
+    }
+
+    if (has('مستني قرار', 'موافقه', 'موافقة', 'قرار', 'محتاج راي', 'تعتمد')) {
+      if (waiting.length) return `عندي ${waiting.length} حاجة مستنية قرارك: ${waiting.map((t) => t.title).join('، ')}.`;
+      return 'مفيش حاجة مستنية قرار منك عندي دلوقتي.';
+    }
+
+    if (has('متاخر', 'متأخر', 'اتاخر', 'فات معاد')) {
+      if (late.length) return `أيوه، عندي ${late.length} متأخرة: ${late.map((t) => t.title + ' ' + O.fmtDate(t.due)).join('، ')}.`;
+      return 'مفيش حاجة متأخرة عندي.';
+    }
+
+    if (has('تسليم', 'هتسلم', 'بنسلم', 'الملف', 'المخرج', 'جاهز امتي', 'هيخلص امتي')) {
+      const review = tasks.filter((t) => t.status === 'review');
+      const t = review[0] || first;
+      if (!t) return 'مفيش تسليم مفتوح عندي دلوقتي.';
+      return `التسليم اللي عليه الدور: ${taskLine(t)}. المخرج المطلوب: ${t.output || 'مش محدد في المكتب'}.`;
+    }
+
+    if (has('مهام', 'شغل', 'بتعمل', 'بتشتغل', 'شغال', 'ورق', 'task', 'work')) {
+      if (!tasks.length) return 'مفيش مهام مفتوحة عليّا دلوقتي.';
+      const head = `عندي ${tasks.length} مهمة مفتوحة.`;
+      return head + ' ' + tasks.slice(0, 3).map((t, i) => `${i + 1}) ${taskLine(t)}`).join('. ');
+    }
+
+    if (has('مشروع', 'مشاريع', 'بتشتغل على ايه')) {
+      const names = [...new Set(tasks.map((t) => projName(t.project)).filter(Boolean))];
+      if (!names.length) return 'مفيش مشروع مفتوح مرتبط بمهامي دلوقتي.';
+      return `شغال على: ${names.join('، ')}.`;
+    }
+
+    if (has('متاح', 'فاضي', 'مشغول', 'تقدر', 'ينفع نتكلم')) {
+      const st = { available: 'متاح', busy: 'مشغول', away: 'مش موجود' }[m.availability] || 'متاح';
+      return `أنا ${st}، وعندي ${tasks.length} مهمة مفتوحة.`;
+    }
+
+    if (has('قسمك', 'مديرك', 'بتشتغل مع مين', 'فريقك', 'مسؤوليتك', 'بتعمل ايه بالظبط')) {
+      const resp = (m.responsibilities || []).slice(0, 3).join('، ');
+      return `أنا ${m.title || 'عضو فريق'} في ${dept ? dept.name : 'المكتب'}. مسؤولياتي: ${resp || 'لسه مش مكتوبة في المكتب'}.`;
+    }
+
+    if (has('شكرا', 'تمام', 'ماشي', 'تسلم', 'باي', 'thanks')) {
+      return 'تحت أمرك. أي وقت.';
+    }
+
+    // default: give the most useful real fact instead of pretending to understand
+    if (first) {
+      return `مش متأكد إني فهمت السؤال. اللي أقدر أقوله من المكتب: ${taskLine(first)}. تحب أقولك على مهامي كلها؟`;
+    }
+    return 'مش متأكد إني فهمت. مفيش عندي مهام مفتوحة أقولك عليها دلوقتي.';
+  }
+  O.talkAnswer = answer;
+
+  // ---------------- voice ----------------
+  let voicePick = null;
+  function pickVoice() {
+    if (!('speechSynthesis' in window)) return null;
+    const vs = window.speechSynthesis.getVoices() || [];
+    const ar = vs.find((v) => /ar(-|_)?EG/i.test(v.lang)) || vs.find((v) => /^ar/i.test(v.lang));
+    return ar || null;
+  }
+  function speak(text, opts) {
+    if (!('speechSynthesis' in window)) return false;
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      const v = voicePick || pickVoice();
+      if (v) u.voice = v;
+      u.lang = (v && v.lang) || 'ar-EG';
+      u.rate = 1;
+      u.pitch = 1;
+      window.speechSynthesis.speak(u);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.onvoiceschanged = () => { voicePick = pickVoice(); };
+    voicePick = pickVoice();
+  }
+
+  // ---------------- sheet ----------------
+  let session = null; // {memberId, recognition, listening, muted}
+
+  function bubble(who, text) {
+    return h('div', { class: 'talk-bubble ' + who }, h('span', { text }));
+  }
+
+  function open(memberId) {
+    const m = O.memberById(memberId);
+    if (!m) return;
+    const dept = O.deptById(m.dept);
+    const log = (m.talk || []).slice(-6);
+
+    const transcript = h('div', { class: 'talk-transcript' },
+      h('div', { class: 'talk-note', text: 'الردود بتتكوّن من بيانات المكتب (مهامه، حالته، قسمه). مفيش موديل AI ورا الكلام، ومفيش حاجة بتتبعت لأي سيرفر.' }),
+      ...log.flatMap((t) => [bubble('me', t.q), bubble('them', t.a)])
+    );
+    const status = h('div', { class: 'talk-status', text: '' });
+    const heard = h('div', { class: 'talk-heard', text: '' });
+
+    const micBtn = h('button', { class: 'talk-mic', type: 'button', title: 'اضغط واتكلم' }, h('span', { text: '🎙' }));
+    const muteBtn = h('button', { class: 'btn ghost sm', type: 'button' }, 'الصوت: شغال');
+    const typeInput = h('input', { class: 'input', placeholder: 'أو اكتب سؤالك هنا', type: 'text' });
+    const sendBtn = h('button', { class: 'btn gold sm', type: 'button' }, 'ابعت');
+
+    session = { memberId, recognition: null, listening: false, muted: false };
+
+    function push(q) {
+      const a = answer(memberId, q);
+      transcript.appendChild(bubble('me', q));
+      transcript.appendChild(bubble('them', a));
+      transcript.scrollTop = transcript.scrollHeight;
+      if (!session.muted) {
+        const ok = speak(a);
+        if (!ok) status.textContent = 'الصوت مش متاح في المتصفح ده، الرد مكتوب فوق.';
+      }
+      // remember it on the member, and log it for the owner
+      O.mutate((s) => {
+        const mm = s.members.find((x) => x.id === memberId);
+        mm.talk = (mm.talk || []).concat([{ at: new Date().toISOString(), q, a }]).slice(-10);
+        mm.lastUpdate = new Date().toISOString();
+      }, { log: { type: 'talk', member: memberId } });
+    }
+
+    if (SR) {
+      const rec = new SR();
+      rec.lang = 'ar-EG';
+      rec.interimResults = true;
+      rec.continuous = false;
+      rec.maxAlternatives = 1;
+      session.recognition = rec;
+
+      rec.onstart = () => {
+        session.listening = true;
+        micBtn.classList.add('is-listening');
+        status.textContent = 'بسمعك… اتكلم';
+        heard.textContent = '';
+      };
+      rec.onresult = (e) => {
+        let text = '';
+        let final = false;
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          text += e.results[i][0].transcript;
+          if (e.results[i].isFinal) final = true;
+        }
+        heard.textContent = text;
+        if (final && text.trim()) {
+          rec.stop();
+          push(text.trim());
+        }
+      };
+      rec.onerror = (e) => {
+        session.listening = false;
+        micBtn.classList.remove('is-listening');
+        const map = {
+          'not-allowed': 'المتصفح مش سامح بالمايك. افتح صلاحية المايك للموقع من إعدادات المتصفح.',
+          'service-not-allowed': 'المتصفح مش سامح بالمايك. افتح صلاحية المايك للموقع من إعدادات المتصفح.',
+          'no-speech': 'مسمعتش حاجة. جرب تاني.',
+          network: 'الشبكة قطعت التعرف على الصوت. جرب تاني أو اكتب السؤال.',
+          'audio-capture': 'مفيش مايك متاح للمتصفح.',
+          aborted: '',
+        };
+        status.textContent = map[e.error] != null ? map[e.error] : 'حصلت مشكلة في المايك: ' + e.error;
+      };
+      rec.onend = () => {
+        session.listening = false;
+        micBtn.classList.remove('is-listening');
+        if (status.textContent === 'بسمعك… اتكلم') status.textContent = '';
+      };
+    }
+
+    micBtn.addEventListener('click', () => {
+      if (!SR) {
+        status.textContent = 'المتصفح ده مش بيدعم المايك في الصفحة. اكتب سؤالك تحت وهيرد عليك بالصوت.';
+        typeInput.focus();
+        return;
+      }
+      if (session.listening) {
+        session.recognition.stop();
+        return;
+      }
+      if (!session.muted) speak('', {});
+      try {
+        session.recognition.start();
+      } catch (e) {
+        status.textContent = 'مش قادر أشغل المايك، جرب تاني.';
+      }
+    });
+
+    muteBtn.addEventListener('click', () => {
+      session.muted = !session.muted;
+      muteBtn.textContent = session.muted ? 'الصوت: مقفول' : 'الصوت: شغال';
+      if (session.muted && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+    });
+
+    function sendTyped() {
+      const q = typeInput.value.trim();
+      if (!q) return;
+      typeInput.value = '';
+      push(q);
+    }
+    sendBtn.addEventListener('click', sendTyped);
+    typeInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendTyped(); });
+
+    const card = O.openModal(h('div', {},
+      h('div', { class: 'talk-head' },
+        h('div', { class: 'avatar-chip', style: `background:${m.color}` }, m.name.slice(0, 1)),
+        h('div', { style: 'flex:1' },
+          h('h3', { text: 'كلّم ' + m.name }),
+          h('p', { class: 'muted', style: 'font-size:12.5px;margin:0', text: (m.title || '') + (dept ? ' · ' + dept.name : '') })
+        ),
+        h('button', { class: 'btn ghost sm', type: 'button', onclick: () => { if (session.recognition && session.listening) session.recognition.stop(); if ('speechSynthesis' in window) window.speechSynthesis.cancel(); O.closeModal(); } }, 'قفل')
+      ),
+      transcript,
+      heard,
+      status,
+      h('div', { class: 'talk-controls' },
+        micBtn,
+        h('span', { class: 'talk-hint', text: SR ? 'اضغط المايك واتكلم' : 'المتصفح ده بياخد الكتابة بس' }),
+        muteBtn
+      ),
+      h('div', { class: 'talk-type' }, typeInput, sendBtn),
+      h('p', { class: 'hint', text: SR ? 'التعرف على الكلام والرد الصوتي من المتصفح نفسه، مجانًا. لو المايك مش راضي يشتغل، اكتب سؤالك.' : 'المتصفح ده مش بيدعم التعرف على الكلام. الرد الصوتي شغال، والكتابة شغالة.' })
+    ), { onClose: () => { if (session && session.recognition && session.listening) session.recognition.stop(); if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } });
+
+    setTimeout(() => { if (!SR) typeInput.focus(); }, 60);
+  }
+
+  O.talk = { open, answer };
 })();
