@@ -21,12 +21,14 @@ window.OFFICE_SEED = function () {
       ownerPin: '1234',
       officeTheme: 'navy-gold',
     },
+    huntTypes: ['بحث جديد', 'تحقق من رقم', 'قائمة اتصال', 'متابعة رقم'],
     departments: [
       { id: 'dep-admin', name: 'الإدارة', color: '#c9a227', kind: 'dept' },
       { id: 'dep-ops', name: 'التشغيل', color: '#4b8bd6', kind: 'dept' },
       { id: 'dep-prod', name: 'الإنتاج والمحتوى', color: '#8b6fd6', kind: 'dept' },
       { id: 'dep-sales', name: 'التسويق والمبيعات', color: '#2fbf7a', kind: 'dept' },
       { id: 'dep-support', name: 'خدمة العملاء', color: '#e0a33a', kind: 'dept' },
+      { id: 'dep-hunt', name: 'البحث عن الأرقام', color: '#d95f8a', kind: 'dept' },
       { id: 'room-reception', name: 'استقبال', color: '#5f7691', kind: 'room' },
       { id: 'room-meeting', name: 'غرفة الاجتماعات', color: '#5f7691', kind: 'room' },
     ],
@@ -136,6 +138,36 @@ window.OFFICE_SEED = function () {
         hair: '#2b1e15',
         x: 3.4, z: 2.7, seed: 6.3,
       },
+      {
+        id: 'm-huda',
+        name: 'هدى شاكر',
+        title: 'باحثة أرقام',
+        dept: 'dep-hunt',
+        responsibilities: ['تجيب أرقام عملاء من صفحات المشاريع والجروبات', 'تسجّل لينك المصدر لكل رقم', 'تجهّز قائمة الاتصال اليومية'],
+        deliversTo: 'رامي سعد',
+        availability: 'available',
+        kind: 'demo',
+        demo: true,
+        color: '#d95f8a',
+        skin: '#e2b78d',
+        hair: '#2a1d16',
+        x: 16.4, z: 14.2, seed: 7.1,
+      },
+      {
+        id: 'm-ramy',
+        name: 'رامي سعد',
+        title: 'مراجع أرقام',
+        dept: 'dep-hunt',
+        responsibilities: ['يتأكد إن الرقم صح وإن لينك المصدر شغال', 'يمنع تكرار الأرقام', 'يحدّد مرحلة كل رقم'],
+        deliversTo: 'التسويق والمبيعات',
+        availability: 'busy',
+        kind: 'demo',
+        demo: true,
+        color: '#d95f8a',
+        skin: '#cf9d72',
+        hair: '#221a13',
+        x: 18.1, z: 14.5, seed: 7.9,
+      },
     ],
     projects: [
       { id: 'p-lavista', name: 'لافيستا سيتي' },
@@ -238,6 +270,22 @@ window.OFFICE_SEED = function () {
         ],
         notes: '',
       },
+      {
+        id: 't-7',
+        title: 'بحث جديد: أرقام من جروبات لافيستا',
+        project: 'p-lavista',
+        owner: 'm-huda',
+        dept: 'dep-hunt',
+        type: 'بحث جديد',
+        due: shift(1),
+        status: 'doing',
+        output: '10 أرقام مسجلة، كل واحد بلينك المصدر',
+        needsOwner: false,
+        demo: true,
+        createdAt: shift(-1),
+        handoffs: [],
+        notes: 'الفريق بيسجّل الرقم ولينك المصدر. مفيش رقم بيتحسب قبل ما المصدر يتكتب.',
+      },
     ],
     leads: [
       {
@@ -271,6 +319,34 @@ window.OFFICE_SEED = function () {
         lastContact: shift(-6),
         nextAction: 'متابعة أولى على الواتساب',
         nextAt: shift(-2),
+        demo: true,
+      },
+      {
+        id: 'l-4',
+        name: 'أ. سامح الديب',
+        phone: '0106 555 0142',
+        project: 'p-lavista',
+        stage: 'new',
+        source: 'https://www.facebook.com/groups/lavista.residents/posts/1029384756',
+        addedAt: shift(-2),
+        foundBy: 'm-huda',
+        lastContact: shift(-2),
+        nextAction: 'أول اتصال وتأكيد اهتمامه بالمرحلة الجديدة',
+        nextAt: shift(0),
+        demo: true,
+      },
+      {
+        id: 'l-5',
+        name: 'م. نهى الجندي',
+        phone: '0128 447 3390',
+        project: 'p-sia',
+        stage: 'contacted',
+        source: 'https://www.olx.com.eg/ad/sia-lagoon-resale-iid-1234567',
+        addedAt: shift(-4),
+        foundBy: 'm-huda',
+        lastContact: shift(-1),
+        nextAction: 'تبعت لها بروشور الوحدات المتاحة',
+        nextAt: shift(1),
         demo: true,
       },
     ],
@@ -853,6 +929,7 @@ window.OFFICE_LAYOUT = {
     s.leads = s.leads || [];
     s.projects = s.projects || [];
     s.log = s.log || [];
+    s.huntTypes = s.huntTypes || ['بحث جديد', 'تحقق من رقم', 'قائمة اتصال', 'متابعة رقم'];
     if (s.company.showLeads == null) s.company.showLeads = true;
     // make sure every member sits somewhere inside their department
     s.members.forEach((m, i) => {
@@ -968,6 +1045,7 @@ window.OFFICE_LAYOUT = {
     if (leadsTab) leadsTab.hidden = !(O.state.company.showLeads);
     if (view === 'office') { resizeCanvas(); }
     if (view === 'map') renderMap();
+    if (view === 'numbers') renderNumbers();
     if (view === 'tasks') renderBoard();
     if (view === 'today') renderToday();
     if (view === 'leads') renderLeads();
@@ -1086,6 +1164,11 @@ window.OFFICE_LAYOUT = {
         h('span', { class: 'pill', text: done + ' مهمة مكتملة' }),
         availSel
       ),
+      h('button', {
+        class: 'btn gold talk-cta',
+        style: 'width:100%;justify-content:center;margin:12px 0 6px',
+        onclick: () => (O.talk ? O.talk.open(m.id) : toast('الميك لسه بيتحمّل، جرب تاني بعد ثانية')),
+      }, '🎙 كلّمني بالصوت'),
       h('div', { class: 'meta-block' },
         h('h4', { text: 'المسؤوليات' }),
         h('ul', {}, (m.responsibilities || []).map((r) => h('li', { text: r })))
@@ -1102,7 +1185,6 @@ window.OFFICE_LAYOUT = {
         h('p', { class: 'muted', style: 'font-size:12.5px;margin:0', text: last ? new Date(last.at).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' }) : (m.lastUpdate ? new Date(m.lastUpdate).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' }) : 'لسه مفيش') })
       ),
       h('div', { style: 'display:flex;gap:8px;margin-top:16px;flex-wrap:wrap' },
-        h('button', { class: 'btn gold sm', onclick: () => O.talk && O.talk.open(m.id) }, '🎙 كلّمني'),
         h('button', { class: 'btn ghost sm', onclick: () => O.views.taskModal(null, { owner: m.id, dept: m.dept }) }, 'إسناد مهمة'),
         O.isOwner ? h('button', { class: 'btn ghost sm', onclick: () => O.views.memberModal(m.id) }, 'تعديل') : null
       )
@@ -1192,6 +1274,7 @@ window.OFFICE_LAYOUT = {
     renderOwnerButton();
     if (O.view === 'office') { if (O.engine) O.engine.setScene(buildScene()); renderLegend(); renderDrawer(); }
     if (O.view === 'map') renderMap();
+    if (O.view === 'numbers') renderNumbers();
     if (O.view === 'tasks') renderBoard();
     if (O.view === 'today') renderToday();
     if (O.view === 'leads') renderLeads();
@@ -1209,6 +1292,7 @@ window.OFFICE_LAYOUT = {
 
   // placeholders replaced by views.js
   function renderMap() { if (O.views) O.views.map(); }
+  function renderNumbers() { if (O.views) O.views.numbers(); }
   function renderBoard() { if (O.views) O.views.board(); }
   function renderToday() { if (O.views) O.views.today(); }
   function renderLeads() { if (O.views) O.views.leads(); }
@@ -1524,7 +1608,7 @@ window.OFFICE_LAYOUT = {
   // ---------------- task modal ----------------
   views.taskModal = function (id, preset) {
     const t = id ? O.taskById(id) : {
-      title: '', project: (O.state.projects[0] || {}).id || '', dept: (preset && preset.dept) || (O.state.departments[0] || {}).id,
+      title: (preset && preset.title) || '', project: (O.state.projects[0] || {}).id || '', dept: (preset && preset.dept) || (O.state.departments[0] || {}).id,
       owner: (preset && preset.owner) || '', due: O.todayISO(), status: 'new', output: '', needsOwner: false, notes: '',
     };
     const title = h('input', { class: 'input', value: t.title || '', placeholder: 'اسم المهمة' });
@@ -1783,12 +1867,141 @@ window.OFFICE_LAYOUT = {
     ));
   };
 
+  // ---------------- numbers (lead hunting) ----------------
+  views.numbers = function () {
+    const wrap = $('#numbersWrap');
+    if (!wrap) return;
+    wrap.innerHTML = '';
+    const s = O.state;
+    const dept = s.departments.find((d) => d.id === 'dep-hunt') || { name: 'البحث عن الأرقام', color: '#d95f8a' };
+    const hunt = s.members.filter((m) => m.dept === 'dep-hunt');
+    const nums = (s.leads || []).filter((l) => (l.phone || '').trim());
+    const withSrc = nums.filter((l) => (l.source || '').trim());
+    const noSrc = nums.length - withSrc.length;
+
+    wrap.appendChild(h('div', { class: 'hunt-note' },
+      h('b', { text: 'القسم ده بيمسك البحث ويتابعه، مش بيدوّر لوحده' }),
+      h('p', { text: 'هدى ورامي شخصيات افتراضية بتنظّم الشغل وتتابعه. مفيش حد فيهم بيدخل على النت ويجيب أرقام لوحده. كل رقم بيتسجل بإيدك مع لينك المصدر، والتطبيق مش بيعتبر رقم موجود غير لما يتكتب مع مصدره. اللي عليه علامة "تجريبي" بيانات توضيحية مش أرقام حقيقية.' })
+    ));
+
+    wrap.appendChild(h('div', { class: 'hunt-team' },
+      h('h3', {}, h('i', { class: 'swatch', style: 'background:' + dept.color }), dept.name),
+      h('div', { class: 'hunt-members' }, hunt.map((m) => h('button', {
+        class: 'hunt-member',
+        onclick: () => { O.selected = { kind: 'member', id: m.id }; O.openModal(h('div', {}, O.memberCard(m.id))); },
+      },
+        h('i', { style: 'background:' + m.color }, m.name.slice(0, 1)),
+        h('span', {}, h('b', { text: m.name }), h('small', { text: m.title || '' }))
+      ))),
+      h('div', { class: 'hunt-chips' }, (s.huntTypes || []).map((t) => h('button', {
+        class: 'chip',
+        onclick: () => views.taskModal(null, { dept: 'dep-hunt', title: t }),
+      }, '+ ' + t)))
+    ));
+
+    wrap.appendChild(h('div', { class: 'hunt-stats' },
+      h('div', { class: 'stat' }, h('b', { text: String(nums.length) }), h('span', { text: 'رقم مسجل' })),
+      h('div', { class: 'stat' }, h('b', { text: String(withSrc.length) }), h('span', { text: 'بمصدر مسجل' })),
+      h('div', { class: 'stat' }, h('b', { text: String(noSrc) }), h('span', { text: 'بدون مصدر' })),
+      h('div', { class: 'stat' }, h('b', { text: String(s.tasks.filter((t) => t.dept === 'dep-hunt' && t.status !== 'done').length) }), h('span', { text: 'مهمة بحث مفتوحة' }))
+    ));
+
+    const grid = h('div', { class: 'num-grid' });
+    nums.forEach((l) => {
+      const who = O.memberById(l.foundBy);
+      const proj = O.projectById(l.project);
+      grid.appendChild(h('div', { class: 'num-card' },
+        h('div', { class: 'num-top' },
+          h('b', { class: 'num-phone', text: l.phone }),
+          l.source ? h('span', { class: 'tag ok', text: 'مصدر مسجل' }) : h('span', { class: 'tag warn', text: 'بدون مصدر' }),
+          l.demo ? h('span', { class: 'tag demo', text: 'تجريبي' }) : null
+        ),
+        h('div', { class: 'num-name', text: l.name || 'بدون اسم' }),
+        h('div', { class: 'num-meta' },
+          h('span', { text: proj ? proj.name : 'بدون مشروع' }),
+          h('span', { text: 'اتسجل: ' + O.fmtDate(l.addedAt || l.lastContact) }),
+          h('span', { text: 'بواسطة: ' + (who ? who.name : 'مش محدد') })
+        ),
+        h('div', { class: 'field' }, h('label', { text: 'المرحلة' }),
+          h('select', { class: 'stage-select', onchange: (e) => {
+            O.mutate((st) => { const ll = st.leads.find((x) => x.id === l.id); if (ll) ll.stage = e.target.value; },
+              { log: { type: 'number.stage', lead: l.id, value: e.target.value } });
+          } }, ...Object.entries(O.STAGES).map(([k, v]) => h('option', { value: k, selected: l.stage === k }, v)))
+        ),
+        l.source
+          ? h('a', { class: 'src-link', href: l.source, target: '_blank', rel: 'noopener', text: 'فتح لينك المصدر' })
+          : h('p', { class: 'hint', text: 'مفيش لينك مصدر متسجل للرقم ده.' }),
+        h('div', { class: 'task-actions' },
+          h('button', { class: 'btn tiny ghost', onclick: () => views.numberModal(l.id) }, 'تعديل'),
+          h('button', { class: 'btn tiny ghost', onclick: () => {
+            if (!confirm('تحذف الرقم ده؟')) return;
+            O.mutate((st) => { st.leads = st.leads.filter((x) => x.id !== l.id); }, { log: { type: 'number.delete', lead: l.id } });
+          } }, 'حذف')
+        )
+      ));
+    });
+    wrap.appendChild(grid);
+    if (!nums.length) wrap.appendChild(h('p', { class: 'empty-line', text: 'مفيش أرقام مسجلة. اضغط "رقم جديد" واكتب الرقم مع لينك المصدر.' }));
+  };
+
+  views.numberModal = function (id) {
+    const l = id ? O.state.leads.find((x) => x.id === id) : { name: '', phone: '', project: '', stage: 'new', source: '', addedAt: O.todayISO(), foundBy: '' };
+    const name = h('input', { class: 'input', value: l.name || '', placeholder: 'اسم العميل' });
+    const phone = h('input', { class: 'input', value: l.phone || '', placeholder: 'رقم الموبايل' });
+    const proj = h('select', { class: 'select' }, h('option', { value: '' }, 'بدون مشروع'), ...O.state.projects.map((p) => h('option', { value: p.id, selected: l.project === p.id }, p.name)));
+    const stage = h('select', { class: 'select' }, ...Object.entries(O.STAGES).map(([k, v]) => h('option', { value: k, selected: l.stage === k }, v)));
+    const source = h('input', { class: 'input', value: l.source || '', placeholder: 'لينك البوست أو الصفحة اللي جبت منه الرقم' });
+    const addedAt = h('input', { class: 'input', type: 'date', value: l.addedAt || O.todayISO() });
+    const foundBy = h('select', { class: 'select' },
+      h('option', { value: '' }, 'مش محدد'),
+      ...O.state.members.filter((m) => m.dept === 'dep-hunt').map((m) => h('option', { value: m.id, selected: l.foundBy === m.id }, m.name))
+    );
+
+    O.openModal(h('div', {},
+      h('h3', { text: id ? 'تعديل رقم' : 'رقم جديد' }),
+      h('div', { class: 'field' }, h('label', { text: 'الاسم' }), name),
+      h('div', { class: 'field' }, h('label', { text: 'الموبايل' }), phone),
+      h('div', { class: 'field' }, h('label', { text: 'لينك المصدر (مطلوب)' }), source),
+      h('div', { class: 'field-row' },
+        h('div', { class: 'field', style: 'flex:1' }, h('label', { text: 'المشروع' }), proj),
+        h('div', { class: 'field', style: 'flex:1' }, h('label', { text: 'المرحلة' }), stage)
+      ),
+      h('div', { class: 'field-row' },
+        h('div', { class: 'field', style: 'flex:1' }, h('label', { text: 'تاريخ التسجيل' }), addedAt),
+        h('div', { class: 'field', style: 'flex:1' }, h('label', { text: 'اللي سجّله' }), foundBy)
+      ),
+      h('p', { class: 'hint', text: 'مفيش رقم بيتسجل من غير مصدر. لو الرقم جه من مكالمة أو واتساب، اكتب مصدره بالكلام، مثال: "واتساب - جروب لافيستا".' }),
+      h('div', { class: 'task-actions' },
+        h('button', { class: 'btn ghost', onclick: () => O.closeModal() }, 'إلغاء'),
+        h('button', { class: 'btn gold', onclick: () => {
+          const ph = phone.value.trim();
+          const src = source.value.trim();
+          if (!ph) { O.toast('اكتب الرقم الأول'); phone.style.borderColor = '#e05c5c'; return; }
+          if (!src) { O.toast('لازم لينك المصدر. مفيش رقم بيتسجل من غيره'); source.style.borderColor = '#e05c5c'; return; }
+          const rec = { name: name.value.trim() || 'بدون اسم', phone: ph, project: proj.value, stage: stage.value, source: src, addedAt: addedAt.value || O.todayISO(), foundBy: foundBy.value };
+          O.mutate((st) => {
+            if (id) {
+              const ll = st.leads.find((x) => x.id === id);
+              if (ll) Object.assign(ll, rec);
+            } else {
+              st.leads.push(Object.assign({ id: 'l-' + Date.now().toString(36), lastContact: rec.addedAt, nextAction: '', nextAt: rec.addedAt }, rec));
+            }
+          }, { log: { type: id ? 'number.edit' : 'number.add', lead: id || rec.phone } });
+          O.closeModal();
+          O.toast(id ? 'اتعدّل الرقم' : 'اتسجل الرقم مع مصدره');
+        } }, id ? 'حفظ' : 'سجّل الرقم')
+      )
+    ));
+  };
+
   // ---------------- buttons wired once ----------------
   document.addEventListener('DOMContentLoaded', () => {
     const add = $('#addTaskBtn');
     if (add) add.onclick = () => views.taskModal(null);
     const addLead = $('#addLeadBtn');
     if (addLead) addLead.onclick = () => views.leadModal(null);
+    const addNum = $('#addNumberBtn');
+    if (addNum) addNum.onclick = () => views.numberModal(null);
     const reset = $('#resetDemoBtn');
     if (reset) reset.onclick = () => O.go('settings');
     const exp = $('#exportBtn');
@@ -1848,6 +2061,7 @@ window.OFFICE_LAYOUT = {
     const first = tasks[0];
     const waiting = tasks.filter((t) => t.needsOwner && t.status === 'review');
     const late = tasks.filter((t) => t.due && O.dayDiff(t.due) < 0);
+    const mine = (O.state.tasks || []).filter((t) => t.dept === 'dep-hunt' && t.owner === m.id && t.status !== 'done');
 
     const taskLine = (t) =>
       `${t.title}${projName(t.project) ? ' لمشروع ' + projName(t.project) : ''}، ${statusWord(t.status)}، والموعد ${O.fmtDate(t.due)}`;
@@ -1899,6 +2113,18 @@ window.OFFICE_LAYOUT = {
     if (has('قسمك', 'مديرك', 'بتشتغل مع مين', 'فريقك', 'مسؤوليتك', 'بتعمل ايه بالظبط')) {
       const resp = (m.responsibilities || []).slice(0, 3).join('، ');
       return `أنا ${m.title || 'عضو فريق'} في ${dept ? dept.name : 'المكتب'}. مسؤولياتي: ${resp || 'لسه مش مكتوبة في المكتب'}.`;
+    }
+
+    if (has('رقم', 'ارقام', 'عملاء', 'بحث', 'ليدز', 'leads', 'numbers')) {
+      const nums = (O.state.leads || []).filter((l) => (l.phone || '').trim());
+      const withSrc = nums.filter((l) => (l.source || '').trim());
+      let s2 = `مسجل عندنا ${nums.length} رقم، منهم ${withSrc.length} بلينك مصدر.`;
+      if (m.dept === 'dep-hunt') {
+        s2 += mine.length ? ` وعندي ${mine.length} مهمة بحث مفتوحة، أولها ${mine[0].title}.` : ' ومفيش عندي مهمة بحث مفتوحة دلوقتي.';
+      } else {
+        s2 += ' البحث عن الأرقام شغل قسم هدى ورامي، وأنا بسجّل اللي بيوصلني.';
+      }
+      return s2;
     }
 
     if (has('شكرا', 'تمام', 'ماشي', 'تسلم', 'باي', 'thanks')) {
