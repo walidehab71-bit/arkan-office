@@ -538,6 +538,29 @@ textarea.input { resize: vertical; min-height: 74px; line-height: 1.6; }
   .map-wrap { padding: 4px 14px 24px; grid-template-columns: 1fr; }
 }
 
+/* ---------- talk to a member ---------- */
+.talk-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.talk-transcript {
+  max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;
+  padding: 10px; border: 1px solid var(--line-soft); border-radius: 12px; background: rgba(0,0,0,0.18);
+}
+.talk-note { font-size: 11.5px; color: var(--muted); line-height: 1.6; border-bottom: 1px dashed var(--line); padding-bottom: 7px; }
+.talk-bubble { max-width: 86%; padding: 8px 11px; border-radius: 12px; font-size: 13.5px; line-height: 1.65; }
+.talk-bubble.me { align-self: flex-start; background: rgba(75,139,214,0.18); border: 1px solid rgba(75,139,214,0.35); }
+.talk-bubble.them { align-self: flex-end; background: rgba(201,162,39,0.14); border: 1px solid rgba(201,162,39,0.35); }
+.talk-heard { font-size: 12.5px; color: var(--muted); min-height: 16px; margin-top: 8px; }
+.talk-status { font-size: 12px; color: var(--amber); min-height: 16px; margin-top: 4px; }
+.talk-controls { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+.talk-hint { font-size: 12px; color: var(--muted); }
+.talk-mic {
+  width: 58px; height: 58px; border-radius: 50%; border: 1px solid rgba(201,162,39,0.5);
+  background: linear-gradient(160deg, #d9b23a, #b98f1c); color: #1a1405; font-size: 24px;
+  display: grid; place-items: center; transition: 0.15s;
+}
+.talk-mic.is-listening { box-shadow: 0 0 0 6px rgba(201,162,39,0.25); transform: scale(1.04); }
+.talk-type { display: flex; gap: 8px; margin-top: 10px; }
+.talk-type .input { flex: 1; }
+
 </style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1626'/%3E%3Ctext x='32' y='43' font-size='30' font-family='Arial' font-weight='bold' fill='%23c9a227' text-anchor='middle'%3EA%3C/text%3E%3C/svg%3E" />
 </head>
@@ -681,6 +704,7 @@ textarea.input { resize: vertical; min-height: 74px; line-height: 1.6; }
 
 
 <script src="./app.js"></script>
+
 
 </body>
 </html>
