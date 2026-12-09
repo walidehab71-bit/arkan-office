@@ -424,7 +424,8 @@ window.OFFICE_LAYOUT = {
 
     function drawCharacter(m, scale) {
       const p = project([m.x, 0, m.z]);
-      const s = Math.max(0.62, Math.min(2.2, p.f * 0.055)) * scale;
+      const small = W < 560 ? 0.72 : 1;
+      const s = Math.max(0.62, Math.min(2.2, p.f * 0.055)) * scale * small;
       const bob = Math.sin((performance.now() - t0) / 700 + m.seed) * 1.2 * s;
       const x = p.x, y = p.y + bob;
 
@@ -565,7 +566,7 @@ window.OFFICE_LAYOUT = {
             ctx.stroke();
           }
           availabilityDot(m, s.x, s.y, s.s);
-          if (cam.zoom > 0.85 || isHot) label(m.name, s.x, s.top - 9, { size: 11.5, bg: isHot ? 'rgba(201,162,39,0.92)' : 'rgba(9,16,28,0.8)', color: isHot ? '#1a1405' : '#dfe9f7' });
+          if (isHot || (W > 520 && cam.zoom > 0.85)) label(m.name, s.x, s.top - 9, { size: 11.5, bg: isHot ? 'rgba(201,162,39,0.92)' : 'rgba(9,16,28,0.8)', color: isHot ? '#1a1405' : '#dfe9f7' });
           hits.push({ kind: 'member', id: m.id, rect: { x: s.x - 12 * s.s, y: s.top - 6, w: 24 * s.s, h: s.bottom - s.top + 10 } });
         } });
       });
@@ -576,7 +577,7 @@ window.OFFICE_LAYOUT = {
       // zone labels on top
       scene.zones.forEach((z) => {
         const p = project([(z.x0 + z.x1) / 2, 0, (z.z0 + z.z1) / 2]);
-        label(z.name, p.x, p.y - 4, { size: 12.5, weight: 700, bg: 'rgba(9,16,28,0.62)', border: 'rgba(255,255,255,0.06)' });
+        label(z.name, p.x, p.y - 4, { size: W < 560 ? 10 : 12.5, weight: 700, bg: 'rgba(9,16,28,0.62)', border: 'rgba(255,255,255,0.06)' });
       });
 
       // hint of depth: vignette
