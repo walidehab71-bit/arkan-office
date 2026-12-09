@@ -931,6 +931,28 @@ window.OFFICE_LAYOUT = {
     s.log = s.log || [];
     s.huntTypes = s.huntTypes || ['بحث جديد', 'تحقق من رقم', 'قائمة اتصال', 'متابعة رقم'];
     if (s.company.showLeads == null) s.company.showLeads = true;
+    // one-time: bring the numbers-hunt department into states saved before it existed
+    s.migrations = s.migrations || {};
+    if (!s.migrations.hunt) {
+      if (!s.departments.some((d) => d.id === 'dep-hunt')) {
+        s.departments.push({ id: 'dep-hunt', name: 'البحث عن الأرقام', color: '#d95f8a', kind: 'dept' });
+      }
+      if (!s.members.some((m) => m.dept === 'dep-hunt')) {
+        s.members.push({
+          id: 'm-huda', name: 'هدى شاكر', title: 'باحثة أرقام', dept: 'dep-hunt',
+          responsibilities: ['تجيب أرقام عملاء من صفحات المشاريع والجروبات', 'تسجّل لينك المصدر لكل رقم', 'تجهّز قائمة الاتصال اليومية'],
+          deliversTo: 'رامي سعد', availability: 'available', kind: 'demo', demo: true,
+          color: '#d95f8a', skin: '#e2b78d', hair: '#2a1d16', x: 16.4, z: 14.2, seed: 7.1,
+        });
+        s.members.push({
+          id: 'm-ramy', name: 'رامي سعد', title: 'مراجع أرقام', dept: 'dep-hunt',
+          responsibilities: ['يتأكد إن الرقم صح وإن لينك المصدر شغال', 'يمنع تكرار الأرقام', 'يحدّد مرحلة كل رقم'],
+          deliversTo: 'التسويق والمبيعات', availability: 'busy', kind: 'demo', demo: true,
+          color: '#d95f8a', skin: '#cf9d72', hair: '#221a13', x: 18.1, z: 14.5, seed: 7.9,
+        });
+      }
+      s.migrations.hunt = true;
+    }
     // make sure every member sits somewhere inside their department
     s.members.forEach((m, i) => {
       if (typeof m.x !== 'number' || typeof m.z !== 'number') {
