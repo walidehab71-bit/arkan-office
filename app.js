@@ -909,11 +909,10 @@ window.OFFICE_LAYOUT = {
         await pushNow();
       }
     } catch (e) {
-      // offline / no backend: run from local copy so the page is still usable
-      const raw = localStorage.getItem('arkan-office-state');
-      O.state = raw ? JSON.parse(raw) : window.OFFICE_SEED();
-      O.version = Number(localStorage.getItem('arkan-office-version') || 0);
-      setPill('local', 'نسخة محلية (السيرفر مش متاح)');
+      // server unreachable: show the demo seed in memory only, never a cached copy of real data
+      O.state = window.OFFICE_SEED();
+      O.version = 0;
+      setPill('error', 'السيرفر مش متاح دلوقتي — دي نسخة تجريبية مؤقتة');
     }
     if (!O.state.departments) O.state = window.OFFICE_SEED();
     normalize();
@@ -972,7 +971,6 @@ window.OFFICE_LAYOUT = {
   function scheduleSave() {
     O.dirty = true;
     setPill('saving', 'بيتحفظ…');
-    localStorage.setItem('arkan-office-state', JSON.stringify(O.state));
     clearTimeout(O.saveTimer);
     O.saveTimer = setTimeout(pushNow, 700);
   }
@@ -995,7 +993,6 @@ window.OFFICE_LAYOUT = {
       O.dirty = false;
       O.retry = 0;
       setPill('saved', 'تم الحفظ');
-      localStorage.setItem('arkan-office-version', String(O.version));
       setTimeout(() => { if (!O.dirty && !O.saving) setPill('idle', 'محفوظ'); }, 1800);
     } catch (e) {
       O.retry = Math.min(O.retry + 1, 5);
@@ -1322,6 +1319,10 @@ window.OFFICE_LAYOUT = {
 
   async function logout() {
     try { await fetch('./api/logout', { method: 'POST' }); } catch (e) { /* ignore */ }
+    try {
+      localStorage.removeItem('arkan-office-state');
+      localStorage.removeItem('arkan-office-version');
+    } catch (e) { /* ignore */ }
     location.reload();
   }
   O.logout = logout;
