@@ -19,7 +19,9 @@ window.OFFICE_SEED = function () {
     },
     settings: {
       ownerPin: '1234',
-      officeTheme: 'navy-gold',
+      theme: 'navy',
+      layout: 'wide',
+      accent: '',
     },
     huntTypes: ['بحث جديد', 'تحقق من رقم', 'قائمة اتصال', 'متابعة رقم'],
     departments: [
@@ -804,8 +806,13 @@ window.OFFICE_LAYOUT = {
     closed: 'تم البيع',
     lost: 'مؤجل',
   };
-  const KIND = { real: 'حقيقي', demo: 'تجريبي', ai: 'مساعد AI' };
+  const KIND = { real: 'موظف حقيقي', demo: 'شخصية تجريبية', ai: 'مساعد ذكي (غير متصل)' };
   const AVAIL = { available: 'متاح', busy: 'مشغول', away: 'غير موجود' };
+  const ALLOWED_VIEWS = {
+    owner: ['office', 'map', 'tasks', 'today', 'leads', 'numbers', 'settings'],
+    team: ['office', 'map', 'tasks', 'today'],
+    client: ['client'],
+  };
 
   const O = {
     state: null,
@@ -815,6 +822,9 @@ window.OFFICE_LAYOUT = {
     saveTimer: null,
     retry: 0,
     isOwner: false,
+    authed: false,
+    role: 'owner',
+    me: null,
     view: 'office',
     engine: null,
     selected: null,
@@ -898,15 +908,21 @@ window.OFFICE_LAYOUT = {
       if (r.status === 401) { needLogin(); return; }
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const body = await r.json();
+      if (body && body.role) O.role = body.role;
+      O.isOwner = O.role === 'owner';
+      O.me = (body && body.data && body.data.me) || null;
       if (body && body.data) {
         O.state = body.data;
         O.version = body.version || 0;
-        setPill('saved', 'محفوظ على السيرفر');
-      } else {
+        setPill(O.role === 'owner' ? 'saved' : 'idle', O.role === 'owner' ? 'محفوظ على السيرفر' : 'عرض للقراءة');
+      } else if (O.role === 'owner') {
         O.state = window.OFFICE_SEED();
         O.version = 0;
         setPill('idle', 'بيانات أولية');
         await pushNow();
+      } else {
+        O.state = window.OFFICE_SEED();
+        O.version = 0;
       }
     } catch (e) {
       // server unreachable: show the demo seed in memory only, never a cached copy of real data
@@ -931,6 +947,9 @@ window.OFFICE_LAYOUT = {
     s.log = s.log || [];
     s.huntTypes = s.huntTypes || ['بحث جديد', 'تحقق من رقم', 'قائمة اتصال', 'متابعة رقم'];
     if (s.company.showLeads == null) s.company.showLeads = true;
+    if (!s.settings.theme) s.settings.theme = 'navy';
+    if (!s.settings.layout) s.settings.layout = 'wide';
+    if (s.settings.accent == null) s.settings.accent = '';
     // one-time: bring the numbers-hunt department into states saved before it existed
     s.migrations = s.migrations || {};
     if (!s.migrations.hunt) {
@@ -962,11 +981,152 @@ window.OFFICE_LAYOUT = {
       }
       if (!m.color) m.color = (O.deptById(m.dept) || {}).color || '#4b8bd6';
     });
+    applyLook();
   }
 
   function zoneFor(deptId) {
     return window.OFFICE_LAYOUT.zones.find((z) => z.id === deptId) || null;
   }
+
+  // ---------- look: theme + office layout (both owner-editable) ----------
+  const THEMES = {
+    navy: {
+      label: 'كحلي وذهبي',
+      dot: '#c9a227',
+      vars: { '--bg': '#070c16', '--bg-2': '#0a1220', '--panel': '#0d1727', '--panel-2': '#101d31', '--line': '#1d2c44', '--line-soft': '#16233a', '--text': '#e9f0fa', '--muted': '#8ea3bf', '--navy': '#10233d', '--bg-glow': '#12203a', '--bar': 'rgba(8,14,24,0.85)' },
+    },
+    midnight: {
+      label: 'أزرق ليلي',
+      dot: '#4b8bd6',
+      vars: { '--bg': '#050a14', '--bg-2': '#081120', '--panel': '#0a1524', '--panel-2': '#0d1b2e', '--line': '#1b2f49', '--line-soft': '#132338', '--text': '#e6eefb', '--muted': '#8299b8', '--navy': '#0d1e33', '--bg-glow': '#0f2440', '--bar': 'rgba(6,11,20,0.86)' },
+    },
+    forest: {
+      label: 'أخضر داكن',
+      dot: '#2fbf7a',
+      vars: { '--bg': '#050f0c', '--bg-2': '#071712', '--panel': '#0a1d17', '--panel-2': '#0d241c', '--line': '#1b3a2f', '--line-soft': '#132b22', '--text': '#e7f4ee', '--muted': '#88a89a', '--navy': '#0d2a20', '--bg-glow': '#0d2b21', '--bar': 'rgba(6,15,12,0.86)' },
+    },
+    plum: {
+      label: 'بنفسجي',
+      dot: '#8b6fd6',
+      vars: { '--bg': '#0a0713', '--bg-2': '#100c1d', '--panel': '#151024', '--panel-2': '#1a142c', '--line': '#2c2344', '--line-soft': '#211a34', '--text': '#eee9fa', '--muted': '#a094bd', '--navy': '#1b1430', '--bg-glow': '#1d1636', '--bar': 'rgba(10,7,19,0.86)' },
+    },
+    light: {
+      label: 'نهاري',
+      dot: '#a8842a',
+      vars: { '--bg': '#eef2f8', '--bg-2': '#e7edf6', '--panel': '#ffffff', '--panel-2': '#f4f7fc', '--line': '#d2dbe8', '--line-soft': '#e3e9f2', '--text': '#0f1c2e', '--muted': '#5c6d86', '--navy': '#dbe4f0', '--bg-glow': '#dfe8f5', '--bar': 'rgba(255,255,255,0.9)' },
+    },
+  };
+  O.THEMES = THEMES;
+
+  const LAYOUTS = {
+    wide: { label: 'واسع (٣ أقسام في الصف)', cols: 3, cellW: 8, cellD: 5.4, roomH: 5.5 },
+    compact: { label: 'مضغوط (٢ في الصف)', cols: 2, cellW: 7, cellD: 4.6, roomH: 5 },
+    open: { label: 'مفتوح (صف طويل)', cols: 4, cellW: 7, cellD: 6.2, roomH: 5 },
+  };
+  O.LAYOUTS = LAYOUTS;
+
+  // the office is drawn from the department list, so adding or removing a
+  // department always gives a layout that fits
+  function buildLayout(preset) {
+    const cfg = LAYOUTS[preset] || LAYOUTS.wide;
+    const all = (O.state && O.state.departments) || [];
+    const rooms = all.filter((d) => d.kind === 'room');
+    const depts = all.filter((d) => d.kind !== 'room');
+    const width = Math.max(cfg.cols, 2) * cfg.cellW;
+    const zones = [];
+    const topRooms = rooms.slice(0, 2);
+    topRooms.forEach((r, i) => {
+      const w = width / topRooms.length;
+      zones.push({ id: r.id, x0: i * w, x1: (i + 1) * w, z0: 0, z1: cfg.roomH });
+    });
+    const lower = depts.concat(rooms.slice(2));
+    lower.forEach((d, i) => {
+      const row = Math.floor(i / cfg.cols), col = i % cfg.cols;
+      zones.push({
+        id: d.id,
+        x0: col * cfg.cellW,
+        x1: (col + 1) * cfg.cellW,
+        z0: cfg.roomH + row * cfg.cellD,
+        z1: cfg.roomH + (row + 1) * cfg.cellD,
+      });
+    });
+    const desks = lower.map((d) => {
+      const z = zones.find((x) => x.id === d.id);
+      return { x: (z.x0 + z.x1) / 2, z: z.z0 + (z.z1 - z.z0) * 0.52, w: 2.8, d: 0.9, h: 0.62, color: '#22344f' };
+    });
+    const boards = [{ x: width / 2, z: 0.6, w: 4.6, h: 2.3, notes: 6 }];
+    return { zones, desks, boards };
+  }
+  O.buildLayout = buildLayout;
+
+  function relocateMembers() {
+    const L = window.OFFICE_LAYOUT;
+    const byDept = {};
+    (O.state.members || []).forEach((m) => { (byDept[m.dept] = byDept[m.dept] || []).push(m); });
+    Object.keys(byDept).forEach((dept) => {
+      const z = L.zones.find((x) => x.id === dept);
+      if (!z) return;
+      const list = byDept[dept];
+      const w = z.x1 - z.x0, d = z.z1 - z.z0;
+      list.forEach((m, i) => {
+        const n = list.length;
+        m.x = z.x0 + w * ((i + 1) / (n + 1));
+        m.z = z.z0 + d * (n > 3 && i >= Math.ceil(n / 2) ? 0.82 : 0.64);
+        if (typeof m.seed !== 'number') m.seed = i + 1;
+      });
+    });
+  }
+
+  function applyLook() {
+    if (!O.state) return;
+    const st = O.state;
+    st.settings = st.settings || {};
+    const t = THEMES[st.settings.theme] || THEMES.navy;
+    const root = document.documentElement;
+    Object.keys(t.vars).forEach((k) => root.style.setProperty(k, t.vars[k]));
+    const accent = (st.settings.accent || '').trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(accent)) {
+      root.style.setProperty('--gold', accent);
+      root.style.setProperty('--gold-soft', hexA(accent, 0.14));
+    } else {
+      root.style.setProperty('--gold', '#c9a227');
+      root.style.setProperty('--gold-soft', 'rgba(201,162,39,0.14)');
+    }
+    const preset = LAYOUTS[st.settings.layout] ? st.settings.layout : 'wide';
+    const sig = preset + '|' + (st.departments || []).map((d) => d.id + ':' + d.kind).join(',');
+    // the layout is derived from the department list every time, so it can never
+    // drift from the saved data; only rebuild when the shape actually changed
+    if (sig !== layoutBuilt) {
+      window.OFFICE_LAYOUT = buildLayout(preset);
+      relocateMembers();
+      layoutBuilt = sig;
+      if (O.engine) O.engine.setScene(buildScene());
+    }
+  }
+  O.applyLook = applyLook;
+
+  let layoutBuilt = '';
+
+  O.setTheme = function (key) {
+    if (!O.isOwner) { toast('ده للمالك بس'); return; }
+    if (!THEMES[key]) return;
+    O.mutate((st) => { st.settings.theme = key; }, { log: { type: 'look.theme', value: key } });
+    applyLook();
+    if (O.engine) O.engine.setScene(buildScene());
+  };
+  O.setLayout = function (key) {
+    if (!O.isOwner) { toast('ده للمالك بس'); return; }
+    if (!LAYOUTS[key]) return;
+    O.mutate((st) => { st.settings.layout = key; }, { log: { type: 'look.layout', value: key } });
+    applyLook();
+    renderLegend();
+    if (O.engine) O.engine.setScene(buildScene());
+  };
+  O.setAccent = function (hex) {
+    if (!O.isOwner) { toast('ده للمالك بس'); return; }
+    O.mutate((st) => { st.settings.accent = hex || ''; }, { log: { type: 'look.accent', value: hex || '' } });
+    applyLook();
+  };
 
   function scheduleSave() {
     O.dirty = true;
@@ -1024,6 +1184,7 @@ window.OFFICE_LAYOUT = {
 
   // mutate helper: every change goes through here
   O.mutate = function (fn, opts) {
+    if (!O.isOwner) { toast('التعديل للمالك بس'); return; }
     fn(O.state);
     O.state.log = O.state.log || [];
     O.state.log.unshift({ at: new Date().toISOString(), by: O.isOwner ? 'owner' : 'team', ...(opts && opts.log ? opts.log : {}) });
@@ -1060,6 +1221,8 @@ window.OFFICE_LAYOUT = {
 
   // ---------- navigation ----------
   function go(view) {
+    const allowed = ALLOWED_VIEWS[O.role || 'owner'] || ALLOWED_VIEWS.owner;
+    if (allowed.indexOf(view) < 0) view = allowed[0];
     O.view = view;
     $$('.view').forEach((v) => v.classList.toggle('is-active', v.id === 'view-' + view));
     $$('.tab, .mtab').forEach((b) => b.classList.toggle('is-active', b.dataset.view === view));
@@ -1072,6 +1235,7 @@ window.OFFICE_LAYOUT = {
     if (view === 'today') renderToday();
     if (view === 'leads') renderLeads();
     if (view === 'settings') renderSettings();
+    if (view === 'client') renderClient();
   }
   O.go = go;
 
@@ -1123,6 +1287,8 @@ window.OFFICE_LAYOUT = {
     if (!O.engine) {
       O.engine = window.createOfficeEngine($('#officeCanvas'));
       O.engine.start();
+      // phones get a closer default view so the office fills the small canvas
+      if (window.innerWidth < 768) O.engine.zoom(1.55);
       $('#officeCanvas').addEventListener('office:select', (e) => {
         O.selected = e.detail;
         renderDrawer();
@@ -1167,7 +1333,7 @@ window.OFFICE_LAYOUT = {
     const done = O.state.tasks.filter((t) => t.owner === m.id && t.status === 'done').length;
     const last = O.state.log.find((l) => l.member === m.id);
 
-    const availSel = h('select', { class: 'select', style: 'width:auto', onchange: (e) => {
+    const availSel = h('select', { class: 'select', style: 'width:auto', disabled: !O.isOwner, onchange: (e) => {
       O.mutate((s) => { const mm = s.members.find((x) => x.id === m.id); mm.availability = e.target.value; mm.lastUpdate = new Date().toISOString(); },
         { log: { type: 'availability', member: m.id, value: e.target.value } });
       toast('اتحدثت حالة ' + m.name);
@@ -1177,7 +1343,7 @@ window.OFFICE_LAYOUT = {
       h('div', { class: 'card-head' },
         h('div', { class: 'avatar-chip', style: `background:${m.color}` }, m.name.slice(0, 1)),
         h('div', { style: 'flex:1' },
-          h('h3', { text: m.name }),
+          h('h3', {}, m.name, m.demo ? h('span', { class: 'demo-chip', style: 'margin-inline-start:6px', text: 'ديمو' }) : null),
           h('p', { text: (m.title || '') + (dept ? ' · ' + dept.name : '') })
         )
       ),
@@ -1186,6 +1352,12 @@ window.OFFICE_LAYOUT = {
         h('span', { class: 'pill', text: done + ' مهمة مكتملة' }),
         availSel
       ),
+      m.kind === 'ai'
+        ? h('p', { class: 'hint', text: 'المساعد الذكي مش متصل بأي خدمة خارجية، ومش بينفّذ أو يبعت حاجة بنفسه. أي شغل بيتسجل هنا لازم حد يدخله.' })
+        : null,
+      m.kind === 'demo'
+        ? h('p', { class: 'hint', text: 'الشخصية دي تجريبية للعرض. بياناتها بتتمسح من الإعدادات في أي وقت.' })
+        : null,
       h('button', {
         class: 'btn gold talk-cta',
         style: 'width:100%;justify-content:center;margin:12px 0 6px',
@@ -1207,7 +1379,7 @@ window.OFFICE_LAYOUT = {
         h('p', { class: 'muted', style: 'font-size:12.5px;margin:0', text: last ? new Date(last.at).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' }) : (m.lastUpdate ? new Date(m.lastUpdate).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' }) : 'لسه مفيش') })
       ),
       h('div', { style: 'display:flex;gap:8px;margin-top:16px;flex-wrap:wrap' },
-        h('button', { class: 'btn ghost sm', onclick: () => O.views.taskModal(null, { owner: m.id, dept: m.dept }) }, 'إسناد مهمة'),
+        O.isOwner ? h('button', { class: 'btn ghost sm', onclick: () => O.views.taskModal(null, { owner: m.id, dept: m.dept }) }, 'إسناد مهمة') : null,
         O.isOwner ? h('button', { class: 'btn ghost sm', onclick: () => O.views.memberModal(m.id) }, 'تعديل') : null
       )
     );
@@ -1254,13 +1426,13 @@ window.OFFICE_LAYOUT = {
   // ---------- permissions ----------
   function renderOwnerButton() {
     const b = $('#ownerBtn');
-    b.textContent = O.isOwner ? 'خروج' : 'دخول';
-    b.classList.toggle('gold', O.isOwner);
+    b.textContent = O.authed ? 'خروج' : 'دخول';
+    b.classList.toggle('gold', !!O.authed);
   }
   O.renderOwnerButton = renderOwnerButton;
 
   function ownerPrompt() {
-    if (!O.isOwner) { showLogin(); return; }
+    if (!O.authed) { showLogin(); return; }
     if (!confirm('تخرج من المكتب على الجهاز ده؟ هتحتاج الكود تاني عشان تدخل.')) return;
     logout();
   }
@@ -1275,17 +1447,18 @@ window.OFFICE_LAYOUT = {
   async function checkAuth() {
     try {
       const r = await fetch('./api/auth', { cache: 'no-store' });
-      if (!r.ok) return false;
+      if (!r.ok) return { authed: false };
       const b = await r.json();
-      return !!b.authed;
+      return { authed: !!b.authed, role: b.role || null, username: b.username || null };
     } catch (e) {
-      return false;
+      return { authed: false };
     }
   }
   O.checkAuth = checkAuth;
 
   function showLogin() {
     O.locked = true;
+    const user = h('input', { class: 'input', placeholder: 'اسم المستخدم (سيبه فاضي لو أنت المالك)', autocomplete: 'username' });
     const pass = h('input', { class: 'input', type: 'password', placeholder: 'كود الدخول', autocomplete: 'current-password' });
     const err = h('p', { class: 'hint', style: 'color:#e05c5c;min-height:18px;margin:6px 0 0', text: '' });
     const submit = async () => {
@@ -1296,7 +1469,7 @@ window.OFFICE_LAYOUT = {
         const r = await fetch('./api/login', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ passcode: v }),
+          body: JSON.stringify({ passcode: v, username: user.value.trim() }),
         });
         if (r.ok) { location.reload(); return; }
         err.textContent = r.status === 429 ? 'محاولات كتير. استنى شوية وجرب تاني.' : 'الكود غلط.';
@@ -1308,12 +1481,13 @@ window.OFFICE_LAYOUT = {
     pass.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
     O.openModal(h('div', {},
       h('h3', { text: 'دخول المكتب' }),
-      h('p', { class: 'hint', text: 'المكتب ده خاص. اكتب كود الدخول عشان تشوف بيانات المكتب وتعدّل فيها.' }),
-      h('div', { class: 'field', style: 'margin-top:12px' }, pass),
+      h('p', { class: 'hint', text: 'المكتب ده خاص. المالك بيدخل بكود المكتب، وعضو الفريق أو العميل بيدخل باسم المستخدم والكود اللي المالك عملهوله.' }),
+      h('div', { class: 'field', style: 'margin-top:12px' }, user),
+      h('div', { class: 'field' }, pass),
       err,
       h('div', { class: 'actions' }, h('button', { class: 'btn gold', onclick: submit }, 'دخول'))
     ));
-    setTimeout(() => { try { pass.focus(); } catch (e) {} }, 60);
+    setTimeout(() => { try { user.focus(); } catch (e) {} }, 60);
   }
   O.showLogin = showLogin;
 
@@ -1328,8 +1502,40 @@ window.OFFICE_LAYOUT = {
   O.logout = logout;
 
   // ---------- render all ----------
+  function applyRoleUI() {
+    const role = O.role || 'owner';
+    const badge = $('#roleBadge');
+    if (badge) {
+      badge.hidden = false;
+      badge.className = 'role-badge ' + role;
+      badge.textContent = role === 'owner' ? 'المالك' : role === 'team' ? 'عضو فريق' : 'عميل';
+    }
+    const banner = $('#roleBanner');
+    if (banner) {
+      banner.innerHTML = '';
+      if (role === 'team') {
+        banner.hidden = false;
+        banner.appendChild(h('span', {}, h('b', { text: 'أنت داخل كعضو فريق. ' }), 'بتشوف مهامك والتسليمات اللي وصلتلك بس، ومفيش وصول لإعدادات المكتب أو بيانات العملاء.'));
+      } else if (role === 'client') {
+        banner.hidden = false;
+        banner.appendChild(h('span', {}, h('b', { text: 'بوابة العميل. ' }), 'بتشوف مشروعك ومخرجاته بس.'));
+      } else {
+        banner.hidden = true;
+      }
+    }
+    const allow = ALLOWED_VIEWS[role] || ALLOWED_VIEWS.owner;
+    $$('.tab, .mtab').forEach((b) => { b.hidden = allow.indexOf(b.dataset.view) < 0; });
+    const mb = $('#mobilebar');
+    if (mb) mb.hidden = role === 'client';
+    const vt = $('#viewToggle');
+    if (vt) vt.hidden = role === 'client';
+    if (allow.indexOf(O.view) < 0) go(allow[0]);
+  }
+  O.applyRoleUI = applyRoleUI;
+
   function renderAll() {
     if (!O.state) return;
+    applyLook();
     $('#brandName').textContent = O.state.company.name || 'أركان ريل إستيت';
     $('#brandTag').textContent = O.state.company.tagline || 'مقر افتراضي ثلاثي الأبعاد';
     document.title = (O.state.company.name || 'أركان') + ' | المقر الافتراضي';
@@ -1343,9 +1549,12 @@ window.OFFICE_LAYOUT = {
     if (O.view === 'today') renderToday();
     if (O.view === 'leads') renderLeads();
     if (O.view === 'settings') renderSettings();
+    if (O.view === 'client') renderClient();
     renderMobileToggle();
+    applyRoleUI();
   }
   O.renderAll = renderAll;
+  O.reload = load;
 
   function renderMobileToggle() {
     const btn = $('#viewToggle');
@@ -1361,6 +1570,7 @@ window.OFFICE_LAYOUT = {
   function renderToday() { if (O.views) O.views.today(); }
   function renderLeads() { if (O.views) O.views.leads(); }
   function renderSettings() { if (O.views) O.views.settings(); }
+  function renderClient() { if (O.views) O.views.client(); }
 
   // ---------- boot ----------
   function boot() {
@@ -1368,16 +1578,18 @@ window.OFFICE_LAYOUT = {
     $('#ownerBtn').addEventListener('click', ownerPrompt);
     $('#modalRoot').addEventListener('click', (e) => { if (e.target.dataset.close) O.closeModal(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !O.locked && !$('#modalRoot').hidden) O.closeModal(); });
-    checkAuth().then((ok) => {
-      O.isOwner = !!ok;
+    checkAuth().then((res) => {
+      O.role = (res && res.role) || 'owner';
+      O.authed = !!res && !!res.authed;
+      O.isOwner = O.authed && res.role === 'owner';
       renderOwnerButton();
-      if (!ok) { showLogin(); return; }
+      if (!res || !res.authed) { showLogin(); return; }
       O.locked = false;
       load().then(() => {
         renderOffice();
+        if (O.role === 'client') { go('client'); return; }
         if (window.innerWidth < 768) go('map');
-        setInterval(poll, 25000);
-        window.addEventListener('focus', poll);
+        if (O.isOwner) { setInterval(poll, 25000); window.addEventListener('focus', poll); }
       });
     });
   }
@@ -1434,7 +1646,7 @@ window.OFFICE_LAYOUT = {
     const late = isLate(t);
     const next = ORDER[ORDER.indexOf(t.status) + 1];
     return h('div', { class: 'task-card' },
-      h('h4', { text: t.title }),
+      h('h4', {}, t.title, t.demo ? h('span', { class: 'demo-chip', style: 'margin-inline-start:6px', text: 'ديمو' }) : null),
       h('div', { class: 'row' },
         ownerChip(t.owner),
         proj ? h('span', { class: 'pill', text: proj.name }) : null,
@@ -1448,16 +1660,33 @@ window.OFFICE_LAYOUT = {
       t.handoffs && t.handoffs.length ? h('div', { class: 'out', text: `آخر تسليم: من ${(O.memberById(t.handoffs[t.handoffs.length - 1].from) || {}).name || '—'} · ${t.handoffs[t.handoffs.length - 1].what}` }) : null,
       h('div', { class: 'task-actions' },
         next ? h('button', { class: 'btn tiny', onclick: () => advance(t.id) }, ACTION_LABEL[next]) : null,
-        h('button', { class: 'btn tiny ghost', onclick: () => views.handoffModal(t.id) }, 'تسليم لقسم'),
-        h('button', { class: 'btn tiny ghost', onclick: () => views.taskModal(t.id) }, 'تعديل')
+        O.isOwner ? h('button', { class: 'btn tiny ghost', onclick: () => views.handoffModal(t.id) }, 'تسليم لقسم') : null,
+        O.isOwner ? h('button', { class: 'btn tiny ghost', onclick: () => views.taskModal(t.id) }, 'تعديل') : null
       )
     );
+  }
+
+  async function teamAdvance(id, status) {
+    try {
+      const r = await fetch('./api/task-status', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ taskId: id, status }),
+      });
+      if (r.status === 401) { O.needLogin(); return; }
+      if (!r.ok) { O.toast('مش قادر أحدّث المهمة'); return; }
+      await O.reload();
+      O.toast('المهمة بقت: ' + (O.STATUS[status] || {}).label);
+    } catch (e) {
+      O.toast('السيرفر مش راد، جرب تاني');
+    }
   }
 
   function advance(id) {
     const t = O.taskById(id);
     const next = ORDER[ORDER.indexOf(t.status) + 1];
     if (!next) return;
+    if (!O.isOwner) { teamAdvance(id, next); return; }
     O.mutate((s) => {
       const task = s.tasks.find((x) => x.id === id);
       task.status = next;
@@ -1847,7 +2076,14 @@ window.OFFICE_LAYOUT = {
     s.members.forEach((m) => {
       teamRows.appendChild(h('div', { class: 'list-row' },
         h('i', { class: 'swatch', style: `background:${m.color}` }),
-        h('div', { class: 'grow' }, h('div', { text: m.name + ' ' + (m.kind === 'demo' ? '· تجريبي' : m.kind === 'ai' ? '· AI' : '') }), h('small', { text: (m.title || '') + ' · ' + ((O.deptById(m.dept) || {}).name || '') })),
+        h('div', { class: 'grow' },
+          h('div', {}, m.name,
+            m.demo ? h('span', { class: 'demo-chip', style: 'margin-inline-start:6px', text: 'ديمو' }) : null,
+            m.kind === 'ai' ? h('span', { class: 'pill ai', style: 'margin-inline-start:6px', text: 'مساعد غير متصل' }) : null,
+            h('span', { class: 'pill', 'data-acct': m.id, style: 'margin-inline-start:6px;display:none', text: 'عنده حساب دخول' })
+          ),
+          h('small', { text: (m.title || '') + ' · ' + ((O.deptById(m.dept) || {}).name || '') })
+        ),
         h('button', { class: 'btn tiny ghost', onclick: () => views.memberModal(m.id) }, 'تعديل')
       ));
     });
@@ -1901,6 +2137,196 @@ window.OFFICE_LAYOUT = {
           inp.value = '';
         } }, 'إضافة'));
       })() : null
+    ));
+
+    // ---------------- look & layout ----------------
+    wrap.appendChild(h('div', { class: 'panel' },
+      h('h3', { text: 'شكل المكتب وتخطيطه' }),
+      h('p', { class: 'hint', text: 'الشكل والتخطيط بيتغيروا من هنا وبيتحفظوا مع بيانات المكتب، فبيظهروا على أي جهاز. التخطيط بيتبني من الأقسام نفسها، فأي قسم تضيفه أو تحذفه بيتظبط لوحده.' }),
+      h('div', { class: 'field', style: 'margin-top:12px' },
+        h('label', { text: 'الشكل والألوان' }),
+        h('div', { class: 'theme-grid' }, Object.entries(O.THEMES).map(([k, t]) =>
+          h('button', {
+            class: 'theme-swatch' + ((s.settings.theme || 'navy') === k ? ' is-on' : ''),
+            disabled: locked,
+            onclick: () => { O.setTheme(k); views.settings(); },
+          }, h('i', { style: 'background:' + t.dot }), t.label)
+        ))
+      ),
+      h('div', { class: 'field' },
+        h('label', { text: 'لون التمييز (اختياري)' }),
+        (() => {
+          const inp = h('input', { class: 'input', type: 'color', value: s.settings.accent || '#c9a227', disabled: locked, style: 'height:40px;padding:3px;max-width:130px' });
+          inp.addEventListener('change', () => O.setAccent(inp.value));
+          return inp;
+        })()
+      ),
+      h('div', { class: 'field' },
+        h('label', { text: 'تخطيط المكتب' }),
+        h('div', { class: 'theme-grid' }, Object.entries(O.LAYOUTS).map(([k, t]) =>
+          h('button', {
+            class: 'theme-swatch' + ((s.settings.layout || 'wide') === k ? ' is-on' : ''),
+            disabled: locked,
+            onclick: () => { O.setLayout(k); views.settings(); },
+          }, t.label)
+        ))
+      )
+    ));
+
+    // ---------------- access accounts ----------------
+    const acctList = h('div', { style: 'margin-top:10px' });
+    const acctPanel = h('div', { class: 'panel' },
+      h('h3', { text: 'دخول الفريق والعملاء' }),
+      h('p', { class: 'hint', text: 'المالك بيدخل بكود المكتب. عضو الفريق بيدخل باسم مستخدم وكود ويشوف مهامه هو بس، والعميل بيشوف مشروعه ومخرجاته بس. الكود بيتحفظ مشفّر على السيرفر ومش بيظهر تاني، فاكتبه واحفظه عندك.' }),
+      acctList
+    );
+
+    async function loadAccounts() {
+      if (locked) return;
+      try {
+        const r = await fetch('./api/users', { cache: 'no-store' });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const b = await r.json();
+        acctList.innerHTML = '';
+        const users = b.users || [];
+        const linked = new Set(users.filter((u) => u.role === 'team' && u.memberId).map((u) => u.memberId));
+        $$('[data-acct]').forEach((el) => { el.style.display = linked.has(el.dataset.acct) ? '' : 'none'; });
+        if (!users.length) acctList.appendChild(h('p', { class: 'empty-line', text: 'مفيش حسابات فريق أو عملاء لسه.' }));
+        users.forEach((u) => {
+          const member = u.memberId ? (s.members.find((m) => m.id === u.memberId) || {}) : null;
+          const proj = u.projectId ? (s.projects.find((x) => x.id === u.projectId) || {}) : null;
+          const who = u.role === 'team' ? (member.name || 'عضو محذوف') : (proj.name || 'مشروع محذوف');
+          acctList.appendChild(h('div', { class: 'acct-row' },
+            h('span', { class: 'pill ' + (u.role === 'team' ? 'real' : 'ai'), text: u.role === 'team' ? 'فريق' : 'عميل' }),
+            h('div', { class: 'grow' },
+              h('div', { text: u.username }),
+              h('small', { text: who + (u.active ? '' : ' · موقوف') })
+            ),
+            h('button', { class: 'btn tiny ghost', onclick: async () => {
+              try {
+                await fetch('./api/users/toggle', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: u.id, active: !u.active }) });
+                loadAccounts();
+              } catch (e) { O.toast('مش قادر أوقف الحساب'); }
+            } }, u.active ? 'إيقاف' : 'تشغيل'),
+            h('button', { class: 'btn tiny danger', onclick: async () => {
+              if (!confirm('تحذف حساب ' + u.username + '؟')) return;
+              try {
+                await fetch('./api/users/delete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: u.id }) });
+                loadAccounts();
+                O.toast('اتحذف الحساب');
+              } catch (e) { O.toast('مش قادر أحذف الحساب'); }
+            } }, 'حذف')
+          ));
+        });
+      } catch (e) {
+        acctList.innerHTML = '';
+        acctList.appendChild(h('p', { class: 'empty-line', text: 'مش قادر أجيب الحسابات دلوقتي.' }));
+      }
+    }
+
+    if (!locked) {
+      const roleSel = h('select', { class: 'select' },
+        h('option', { value: 'team' }, 'عضو فريق'),
+        h('option', { value: 'client' }, 'عميل (بوابة مشروع)')
+      );
+      const targetSel = h('select', { class: 'select' });
+      const userIn = h('input', { class: 'input', placeholder: 'اسم المستخدم (حروف إنجليزي وأرقام)' });
+      const passIn = h('input', { class: 'input', type: 'password', placeholder: 'كود ٦ حروف/أرقام على الأقل', autocomplete: 'new-password' });
+      function fillTargets() {
+        targetSel.innerHTML = '';
+        if (roleSel.value === 'team') {
+          if (!s.members.length) targetSel.appendChild(h('option', { value: '' }, 'ضيف عضو فريق الأول'));
+          s.members.forEach((m) => targetSel.appendChild(h('option', { value: m.id }, m.name + (m.demo ? ' (ديمو)' : ''))));
+        } else {
+          if (!s.projects.length) targetSel.appendChild(h('option', { value: '' }, 'ضيف مشروع الأول'));
+          s.projects.forEach((pr) => targetSel.appendChild(h('option', { value: pr.id }, pr.name)));
+        }
+      }
+      roleSel.addEventListener('change', fillTargets);
+      fillTargets();
+      acctPanel.appendChild(h('div', { style: 'margin-top:12px' },
+        h('div', { class: 'field-row' },
+          h('div', { class: 'field', style: 'flex:1' }, h('label', { text: 'نوع الحساب' }), roleSel),
+          h('div', { class: 'field', style: 'flex:1' }, h('label', { text: 'لمين' }), targetSel)
+        ),
+        h('div', { class: 'field-row' },
+          h('div', { class: 'field', style: 'flex:1' }, h('label', { text: 'اسم المستخدم' }), userIn),
+          h('div', { class: 'field', style: 'flex:1' }, h('label', { text: 'الكود' }), passIn)
+        ),
+        h('button', { class: 'btn gold sm', onclick: async () => {
+          const body = { role: roleSel.value, username: userIn.value.trim().toLowerCase(), passcode: passIn.value.trim() };
+          if (roleSel.value === 'team') body.memberId = targetSel.value;
+          else body.projectId = targetSel.value;
+          try {
+            const r = await fetch('./api/users', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+            const b = await r.json().catch(() => ({}));
+            if (r.ok) {
+              userIn.value = '';
+              passIn.value = '';
+              O.toast('اتعمل الحساب. احفظ الكود عندك.');
+              loadAccounts();
+            } else if (b.error === 'username already used') {
+              O.toast('اسم المستخدم ده مستخدم قبل كده');
+            } else {
+              O.toast('مش قادر أعمل الحساب — اتأكد من الاسم والكود');
+            }
+          } catch (e) { O.toast('السيرفر مش راد، جرب تاني'); }
+        } }, 'إنشاء حساب')
+      ));
+    }
+    wrap.appendChild(acctPanel);
+    loadAccounts();
+
+    // ---------------- integrations (all disabled: none are connected) ----------------
+    const INTEGRATIONS = [
+      ['Google Calendar', 'مزامنة المواعيد والمهام بمواعيد التقويم'],
+      ['Gmail', 'إرسال تقارير أو ردود من البريد'],
+      ['WhatsApp Business', 'إرسال رسائل متابعة للعملاء'],
+      ['Google Drive', 'حفظ الملفات والمخرجات على الدرايف'],
+      ['Instagram / TikTok', 'نشر الفيديوهات والبوستات'],
+      ['Slack', 'إشعارات الفريق'],
+    ];
+    wrap.appendChild(h('div', { class: 'panel' },
+      h('h3', { text: 'الربط مع برامج تانية' }),
+      h('p', { class: 'hint', text: 'مفيش أي ربط متفعّل دلوقتي. الأزرار تحت مقفولة لحد ما يتم الربط بموافقتك، والتطبيق مش بيبعت رسالة ولا بينشر حاجة من غير موافقة صريحة منك.' }),
+      h('div', { style: 'margin-top:8px' },
+        INTEGRATIONS.map(([name, why]) => h('div', { class: 'int-row' },
+          h('div', { class: 'grow' }, h('div', { text: name }), h('small', { text: why })),
+          h('span', { class: 'state', text: 'غير متصل' }),
+          h('button', { class: 'btn tiny ghost', disabled: true, title: 'مش متاح من غير ربط' }, 'ربط')
+        )),
+        h('div', { class: 'int-row' },
+          h('div', { class: 'grow' }, h('div', { text: 'المساعد الصوتي داخل المكتب' }), h('small', { text: 'بيرد بجُمل جاهزة من بيانات المكتب نفسه، مش متصل بأي موديل خارجي' })),
+          h('span', { class: 'state', text: 'شغال محليًا' }),
+          h('button', { class: 'btn tiny ghost', disabled: true, title: 'مش محتاج ربط' }, 'داخلي')
+        )
+      )
+    ));
+
+    // ---------------- demo data ----------------
+    const demoMembers = s.members.filter((m) => m.demo).length;
+    const demoTasks = s.tasks.filter((t) => t.demo).length;
+    const demoLeads = (s.leads || []).filter((l) => l.demo).length;
+    wrap.appendChild(h('div', { class: 'panel' },
+      h('h3', { text: 'بيانات الديمو' }),
+      h('p', { class: 'hint', text: 'البيانات التجريبية معلّمة في كل مكان بكلمة "ديمو". امسحها في أي وقت وهتفضل بس البيانات اللي انت دخلتها.' }),
+      h('div', { class: 'row', style: 'display:flex;gap:14px;flex-wrap:wrap;margin:8px 0 4px;font-size:13px;color:var(--muted)' },
+        h('span', { text: demoMembers + ' عضو ديمو' }),
+        h('span', { text: demoTasks + ' مهمة ديمو' }),
+        h('span', { text: demoLeads + ' عميل ديمو' })
+      ),
+      !locked ? h('button', { class: 'btn danger sm', onclick: () => {
+        if (!confirm('تمسح كل بيانات الديمو (الأعضاء والمهام والعملاء التجريبيين)؟ اللي انت دخلته هيفضل.')) return;
+        O.mutate((st) => {
+          const demoIds = new Set(st.members.filter((m) => m.demo).map((m) => m.id));
+          st.members = st.members.filter((m) => !m.demo);
+          st.tasks = st.tasks.filter((t) => !t.demo);
+          st.tasks.forEach((t) => { if (demoIds.has(t.owner)) t.owner = ''; });
+          st.leads = (st.leads || []).filter((l) => !l.demo);
+        }, { log: { type: 'demo.wipe' } });
+        O.toast('اتمسحت بيانات الديمو');
+        views.settings();
+      } }, 'امسح بيانات الديمو') : null
     ));
 
     // access control + data
@@ -2078,6 +2504,36 @@ window.OFFICE_LAYOUT = {
         } }, id ? 'حفظ' : 'سجّل الرقم')
       )
     ));
+  };
+
+  // ---------------- client portal ----------------
+  views.client = function () {
+    const wrap = $('#clientWrap');
+    if (!wrap) return;
+    wrap.innerHTML = '';
+    const s = O.state || {};
+    const proj = s.project || { name: (s.company && s.company.name) || 'مشروعك' };
+    const tasks = s.tasks || [];
+    const done = tasks.filter((t) => t.status === 'done').length;
+    wrap.appendChild(h('div', { class: 'client-head' },
+      h('h2', { text: proj.name }),
+      h('p', { text: tasks.length ? done + ' من ' + tasks.length + ' خطوة مكتملة' : 'لسه مفيش خطوات متسجلة على المشروع' })
+    ));
+    if (!tasks.length) {
+      wrap.appendChild(h('p', { class: 'empty-line', text: 'المكتب لسه مسجلش خطوات على مشروعك. أول ما تبدأ هتلاقيها هنا.' }));
+      return;
+    }
+    tasks.forEach((t) => {
+      wrap.appendChild(h('div', { class: 'client-task' },
+        h('h4', { text: t.title }),
+        h('div', { class: 'row' },
+          h('span', { class: 'pill', text: (O.STATUS[t.status] || {}).label || t.status }),
+          t.due ? h('span', { text: 'الموعد: ' + O.fmtDate(t.due) }) : null,
+          t.deptName ? h('span', { text: t.deptName }) : null
+        ),
+        t.output ? h('div', { class: 'out', text: 'المخرج: ' + t.output }) : null
+      ));
+    });
   };
 
   // ---------------- buttons wired once ----------------
@@ -2290,8 +2746,8 @@ window.OFFICE_LAYOUT = {
         const ok = speak(a);
         if (!ok) status.textContent = 'الصوت مش متاح في المتصفح ده، الرد مكتوب فوق.';
       }
-      // remember it on the member, and log it for the owner
-      O.mutate((s) => {
+      // remember it on the member, and log it for the owner (owner only)
+      if (O.isOwner) O.mutate((s) => {
         const mm = s.members.find((x) => x.id === memberId);
         mm.talk = (mm.talk || []).concat([{ at: new Date().toISOString(), q, a }]).slice(-10);
         mm.lastUpdate = new Date().toISOString();
@@ -2396,7 +2852,7 @@ window.OFFICE_LAYOUT = {
         muteBtn
       ),
       h('div', { class: 'talk-type' }, typeInput, sendBtn),
-      h('p', { class: 'hint', text: SR ? 'التعرف على الكلام والرد الصوتي من المتصفح نفسه، مجانًا. لو المايك مش راضي يشتغل، اكتب سؤالك.' : 'المتصفح ده مش بيدعم التعرف على الكلام. الرد الصوتي شغال، والكتابة شغالة.' })
+      h('p', { class: 'hint', text: 'الردود جُمل جاهزة بتتكتب من بيانات المكتب نفسه (مهامه ومواعيده)، مش من موديل ذكاء اصطناعي خارجي. ' + (SR ? 'التعرف على الكلام والقراءة الصوتية من المتصفح نفسه، مجانًا. لو المايك مش شغال، اكتب سؤالك.' : 'المتصفح ده مش بيدعم التعرف على الكلام، فالكتابة هي الطريقة. الرد الصوتي شغال.' ) })
     ), { onClose: () => { if (session && session.recognition && session.listening) session.recognition.stop(); if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } });
 
     setTimeout(() => { if (!SR) typeInput.focus(); }, 60);
