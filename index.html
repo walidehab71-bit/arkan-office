@@ -28,6 +28,8 @@
   --violet: #8b6fd6;
   --radius: 16px;
   --shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  --bg-glow: #12203a;
+  --bar: rgba(8, 14, 24, 0.85);
 }
 
 * { box-sizing: border-box; }
@@ -36,7 +38,7 @@ html, body {
   margin: 0;
   padding: 0;
   min-height: 100%;
-  background: radial-gradient(1200px 700px at 70% -10%, #12203a 0%, var(--bg) 55%) fixed;
+  background: radial-gradient(1200px 700px at 70% -10%, var(--bg-glow) 0%, var(--bg) 55%) fixed;
   color: var(--text);
   font-family: 'Tajawal', 'Segoe UI', Tahoma, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -61,7 +63,7 @@ input, select, textarea { font-family: inherit; }
   gap: 18px;
   padding: 12px 20px;
   border-bottom: 1px solid var(--line-soft);
-  background: rgba(8, 14, 24, 0.85);
+  background: var(--bar);
   backdrop-filter: blur(14px);
   position: sticky;
   top: 0;
@@ -463,8 +465,7 @@ textarea.input { resize: vertical; min-height: 74px; line-height: 1.6; }
 
   .app { padding-bottom: 62px; }
   .mobilebar {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    display: flex;
     position: fixed;
     inset-inline: 0;
     bottom: 0;
@@ -477,10 +478,11 @@ textarea.input { resize: vertical; min-height: 74px; line-height: 1.6; }
   .mtab {
     background: none; border: 0; color: var(--muted);
     font-size: 11.5px; padding: 11px 2px; font-weight: 600;
+    flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .mtab.is-active { color: var(--gold); }
 
-  .office-wrap { height: 54vh; flex: none; }
+  .office-wrap { height: 58vh; flex: none; }
   .view-office { flex-direction: column; }
   .drawer {
     width: 100%; flex: 1 1 auto; border-inline-start: 0;
@@ -534,7 +536,10 @@ textarea.input { resize: vertical; min-height: 74px; line-height: 1.6; }
 @media (max-width: 768px) {
   .office-wrap { height: 58vh; }
   .drawer.is-empty { display: none; }
-  .drawer:not(.is-empty) { max-height: 40vh; }
+  .drawer:not(.is-empty) { max-height: 38vh; padding-bottom: 74px; }
+  /* keep the last row of every scrolling view clear of the fixed bottom bar */
+  .view-tasks, .view-today, .view-leads, .view-settings,
+  .view-map, .view-numbers, .view-client { padding-bottom: 78px; }
   .map-wrap { padding: 4px 14px 24px; grid-template-columns: 1fr; }
 }
 
@@ -591,6 +596,96 @@ textarea.input { resize: vertical; min-height: 74px; line-height: 1.6; }
 .src-link{display:inline-block;font-size:12px;color:#7fb4ff;margin-bottom:10px;word-break:break-all}
 @media (max-width:640px){.hunt-stats{grid-template-columns:repeat(2,1fr)}.num-grid{grid-template-columns:1fr}}
 
+
+@media (max-width: 560px) {
+  .topbar { gap: 8px; padding: 9px 11px; }
+  .brand-text span { display: none; }
+  .brand-text strong { font-size: 13.5px; }
+  .brand-mark { width: 32px; height: 32px; font-size: 16px; border-radius: 9px; }
+  .topbar-side { gap: 6px; }
+  .save-pill { font-size: 10.5px; padding: 4px 7px; }
+  #viewToggle { padding: 6px 8px; font-size: 12px; white-space: nowrap; }
+  #ownerBtn { padding: 6px 9px; font-size: 12px; }
+  .role-badge { font-size: 10.5px; padding: 3px 7px; }
+  .role-banner { font-size: 12px; padding: 8px 12px; }
+}
+
+/* ---------- roles, badges, customization ---------- */
+.role-badge {
+  font-size: 11.5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.role-badge.owner { color: var(--gold); border-color: rgba(201, 162, 39, 0.45); }
+.role-badge.team { color: var(--blue); border-color: rgba(75, 139, 214, 0.45); }
+.role-badge.client { color: var(--green); border-color: rgba(47, 191, 122, 0.45); }
+
+.role-banner {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 9px 18px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--panel);
+  color: var(--muted);
+}
+.role-banner b { color: var(--text); font-weight: 600; }
+
+.pill.real { color: var(--green); border-color: rgba(47, 191, 122, 0.45); }
+.pill.demo { color: var(--amber); border-color: rgba(224, 163, 58, 0.45); }
+.pill.ai { color: var(--violet); border-color: rgba(139, 111, 214, 0.5); }
+
+.demo-chip {
+  font-size: 10.5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px dashed rgba(224, 163, 58, 0.55);
+  color: var(--amber);
+  white-space: nowrap;
+}
+
+.theme-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.theme-swatch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 13px;
+}
+.theme-swatch.is-on { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
+.theme-swatch i { width: 14px; height: 14px; border-radius: 50%; display: block; }
+
+.int-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line-soft); }
+.int-row:last-child { border-bottom: 0; }
+.int-row .grow { flex: 1; min-width: 0; }
+.int-row small { color: var(--muted); font-size: 12px; display: block; }
+.int-row .state { font-size: 11.5px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 3px 8px; }
+.btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+
+.acct-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line-soft); }
+.acct-row:last-child { border-bottom: 0; }
+.acct-row .grow { flex: 1; min-width: 0; }
+.acct-row small { color: var(--muted); font-size: 12px; display: block; }
+
+/* ---------- client portal ---------- */
+.view-client { flex-direction: column; overflow-y: auto; }
+.client-wrap { padding: 22px; max-width: 860px; margin: 0 auto; width: 100%; }
+.client-head { margin-bottom: 16px; }
+.client-head h2 { margin: 0 0 4px; font-size: 21px; }
+.client-head p { margin: 0; color: var(--muted); font-size: 13.5px; }
+.client-task { background: var(--panel); border: 1px solid var(--line-soft); border-radius: 14px; padding: 13px 15px; margin-bottom: 10px; }
+.client-task h4 { margin: 0 0 6px; font-size: 15px; }
+.client-task .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 12.5px; color: var(--muted); }
+.client-task .out { margin-top: 8px; font-size: 13px; color: var(--text); background: var(--panel-2); border-radius: 9px; padding: 8px 10px; }
 </style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1626'/%3E%3Ctext x='32' y='43' font-size='30' font-family='Arial' font-weight='bold' fill='%23c9a227' text-anchor='middle'%3EA%3C/text%3E%3C/svg%3E" />
 </head>
@@ -616,11 +711,14 @@ textarea.input { resize: vertical; min-height: 74px; line-height: 1.6; }
     </nav>
 
     <div class="topbar-side">
+      <span class="role-badge" id="roleBadge" hidden></span>
       <span class="save-pill" id="savePill" data-state="idle">جاهز</span>
       <button class="btn ghost sm" id="viewToggle" title="تبديل بين العرض ثلاثي الأبعاد والقائمة">عرض 2D</button>
       <button class="btn ghost sm" id="ownerBtn">دخول المالك</button>
     </div>
   </header>
+
+  <div class="role-banner" id="roleBanner" hidden></div>
 
   <main class="stage">
 
@@ -724,6 +822,11 @@ textarea.input { resize: vertical; min-height: 74px; line-height: 1.6; }
         </div>
       </div>
       <div id="settingsWrap" class="settings-wrap"></div>
+    </section>
+
+    <!-- ===== CLIENT PORTAL ===== -->
+    <section class="view view-client" id="view-client">
+      <div class="client-wrap" id="clientWrap"></div>
     </section>
 
   </main>
